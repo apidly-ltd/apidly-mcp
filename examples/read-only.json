@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "apidly": {
+      "command": "apidly-mcp",
+      "env": { "APIDLY_API_KEY": "YOUR_API_KEY" }
+    }
+  }
+}

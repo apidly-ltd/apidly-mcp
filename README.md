@@ -1,5 +1,12 @@
 # @apidly/mcp
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![CI](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/ci.yml)
+![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)
+[![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
+
+Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
+
 Model Context Protocol server (stdio) for Apidly Cloud. An AI assistant can list plans and templates, price a launch,
 list and show servers, read logs, usage, balance, webhooks, launch requests, storage, invoices and the activity log and list
 endpoints. With `--allow-writes` it can also launch, start, stop, restart and destroy servers, name them, set auto-stop
@@ -165,6 +172,14 @@ Full guide: https://apidly.com/docs/mcp
 ## Install from a registry
 
 Once the first release is on the registry: `npm install -g @apidly/mcp`. Until then use the self-hosted download described above.
+
+## Examples
+
+The [`examples/`](./examples) folder has client configurations for read-only use and for capped write access. Full documentation: https://apidly.com/docs.
+
+## Changelog
+
+See [CHANGELOG.md](./CHANGELOG.md) and https://apidly.com/changelog.
 
 ## Links
 
