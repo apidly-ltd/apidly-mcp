@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.apidly-ltd/apidly-mcp",
+  "title": "Apidly Cloud",
+  "description": "Let AI assistants price, launch and manage GPU servers on Apidly Cloud. Read-only by default.",
+  "repository": {
+    "url": "https://github.com/apidly-ltd/apidly-mcp",
+    "source": "github"
+  },
+  "websiteUrl": "https://apidly.com",
+  "version": "0.1.41",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@apidly/mcp",
+      "version": "0.1.41",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "APIDLY_API_KEY",
+          "description": "Apidly Cloud API key (create one in the dashboard). Required.",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "APIDLY_MCP_READ_ONLY",
+          "description": "Read-only by default. Set to 0 together with APIDLY_MCP_ALLOW_WRITES=1 to enable launch/cancel tools.",
+          "isRequired": false
+        },
+        {
+          "name": "APIDLY_MCP_ALLOW_WRITES",
+          "description": "Set to 1 to allow write tools (launch, stop, cancel).",
+          "isRequired": false
+        },
+        {
+          "name": "APIDLY_MCP_MAX_HOURLY_USD",
+          "description": "Spending guard: refuse launches above this hourly price in USD.",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}
