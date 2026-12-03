@@ -28,7 +28,8 @@
     "src",
     "!src/**/*.test.js",
     "vendor",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "scripts": {
     "test": "vitest run",
