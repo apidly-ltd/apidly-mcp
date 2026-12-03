@@ -2662,7 +2662,7 @@ export function buildTools(client, options = {}) {
               minimum: 0,
               maximum: 100_000,
               description:
-                "Hard spending cap per UTC month, US dollars (0.01 to 100000); 0 removes it. At the cap an active endpoint pauses itself and releases its workers.",
+                "Monthly spending cap per UTC month (checked every minute), US dollars (0.01 to 100000); 0 removes it. At the cap an active endpoint pauses itself and releases its workers.",
             },
             resumeAtNewMonth: {
               type: "boolean",
