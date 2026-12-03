@@ -634,7 +634,7 @@ export function buildTools(client, options = {}) {
           type: "string",
           enum: ["datacenter", "independent", "any"],
           description:
-            "Kind of host: datacenter (commercial data centres), independent, or any (default).",
+            "Hosting filter: datacenter, independent, or any (default).",
         },
         maxPriceUsd: {
           type: "number",

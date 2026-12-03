@@ -240,7 +240,7 @@
  * @property {string} [transferPriceMicrosPerGb] price per GB of data transfer beyond the included amount for this configuration; 20000 ($0.02) unless it shows another price
  * @property {string} [transferPriceUsdPerGb]
  * @property {Availability} availability
- * @property {[number, number, string, number][]} [variants] `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting 1 commercial data centre, 0 independent host; machines a band (1, 2, 5, 10, 20, 50... meaning that many or more)
+ * @property {[number, number, string, number][]} [variants] `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting 1 datacenter, 0 independent; machines a band (1, 2, 5, 10, 20, 50... meaning that many or more)
  * @property {number[] | null} [fx] what the plan's machines can offer (see the API reference for `Plan.fx`)
  * @property {number | null} [performanceIndex] Apidly performance index: one GPU of the reference model = 100
  * @property {number | null} [perf] deprecated name of `performanceIndex` (same value)
