@@ -9,7 +9,7 @@
 
 > **Status:** pre-1.0. Install from https://apidly.com/downloads; the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
 
-Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
+Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
 Model Context Protocol server (stdio) for Apidly Cloud. An AI assistant can list plans and templates, price a launch,
 list and show servers, read logs, usage, balance, webhooks, launch requests, storage, invoices and the activity log and list
