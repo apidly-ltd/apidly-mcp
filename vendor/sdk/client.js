@@ -208,7 +208,7 @@ const WAIT_MAX_PAUSE_MS = 10_000;
 /** The states a function call ends in. */
 const CALL_ENDED = ["succeeded", "failed", "cancelled", "expired"];
 
-/** The Apidly Cloud API client. Every method returns the API's own JSON; list methods have an `iter*` twin. */
+/** The Apidly API client. Every method returns the API's own JSON; list methods have an `iter*` twin. */
 export class Apidly {
   /** @param {import("./types.js").ClientOptions} [options] */
   constructor(options = {}) {
