@@ -2,8 +2,12 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
 [![CI](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/codeql.yml/badge.svg)](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apidly-ltd/apidly-mcp/badge)](https://securityscorecards.dev/viewer/?uri=github.com/apidly-ltd/apidly-mcp)
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)
 [![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
+
+> **Status:** pre-1.0. Install from https://apidly.com/downloads; the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers, serverless inference and model APIs, billed per second with no subscription.
 
@@ -12,7 +16,7 @@ list and show servers, read logs, usage, balance, webhooks, launch requests, sto
 endpoints. With `--allow-writes` it can also launch, start, stop, restart and destroy servers, name them, set auto-stop
 rules, alerts and scheduled stops, save a server as a template, change, pause and resume serverless endpoints, queue and
 cancel their jobs, save SSH keys and make top-up payment links. Node 18+, no dependencies (the JavaScript
-SDK is carried inside the package). Not on npm: install the downloaded file.
+SDK is carried inside the package). Install the downloaded file.
 
 ```bash
 npm install -g ./apidly-mcp-0.1.41.tgz
@@ -168,10 +172,6 @@ a flag.
   page with `cursor`.
 
 Full guide: https://apidly.com/docs/mcp
-
-## Install from a registry
-
-Once the first release is on the registry: `npm install -g @apidly/mcp`. Until then use the self-hosted download described above.
 
 ## Examples
 
