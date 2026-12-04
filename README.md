@@ -11,7 +11,7 @@
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
-Model Context Protocol server (stdio) for Apidly Cloud. An AI assistant can list plans and templates, price a launch,
+Model Context Protocol server (stdio) for Apidly. An AI assistant can list plans and templates, price a launch,
 list and show servers, read logs, usage, balance, webhooks, launch requests, storage, invoices and the activity log and list
 endpoints. With `--allow-writes` it can also launch, start, stop, restart and destroy servers, name them, set auto-stop
 rules, alerts and scheduled stops, save a server as a template, change, pause and resume serverless endpoints, queue and

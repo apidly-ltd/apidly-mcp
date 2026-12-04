@@ -4,7 +4,7 @@ import { createServer, UNTRUSTED_HINT } from "./protocol.js";
 import { loadSdk } from "./sdk.js";
 import { buildTools, formatError } from "./tools.js";
 
-const HELP = `apidly-mcp ${MCP_VERSION}: Model Context Protocol server for Apidly Cloud (stdio)
+const HELP = `apidly-mcp ${MCP_VERSION}: Model Context Protocol server for Apidly (stdio)
 
 Usage: apidly-mcp [--allow-writes] [--max-hourly-usd N] [--read-only] [--base-url URL]
 
@@ -120,8 +120,8 @@ export async function main(argv, io = {}) {
     redact: (t) => (apiKey.length >= 8 ? t.split(apiKey).join("[api key]") : t),
     instructions: `${
       writes
-        ? `Manage an Apidly Cloud account. Tools that spend money or stop or delete things need confirm=true; tell the person the price (quote_launch) and ask before setting it. Never pay: create_topup_link only returns a link for the person.${maxHourlyUsd === undefined ? "" : ` Launches above $${maxHourlyUsd}/h are refused.`}`
-        : "Read-only access to an Apidly Cloud account: plans, templates, servers, logs, usage, balance and endpoints. Changes are off; the person can start the server with --allow-writes to allow them."
+        ? `Manage an Apidly account. Tools that spend money or stop or delete things need confirm=true; tell the person the price (quote_launch) and ask before setting it. Never pay: create_topup_link only returns a link for the person.${maxHourlyUsd === undefined ? "" : ` Launches above $${maxHourlyUsd}/h are refused.`}`
+        : "Read-only access to an Apidly account: plans, templates, servers, logs, usage, balance and endpoints. Changes are off; the person can start the server with --allow-writes to allow them."
     } ${UNTRUSTED_HINT}`,
   });
   stderr.write(

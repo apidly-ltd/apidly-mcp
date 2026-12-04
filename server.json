@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.apidly-ltd/apidly-mcp",
-  "title": "Apidly Cloud",
-  "description": "Let AI assistants price, launch and manage GPU servers on Apidly Cloud. Read-only by default.",
+  "title": "Apidly",
+  "description": "Let AI assistants price, launch and manage GPU servers on Apidly. Read-only by default.",
   "repository": {
     "url": "https://github.com/apidly-ltd/apidly-mcp",
     "source": "github"
@@ -19,7 +19,7 @@
       "environmentVariables": [
         {
           "name": "APIDLY_API_KEY",
-          "description": "Apidly Cloud API key (create one in the dashboard). Required.",
+          "description": "Apidly API key (create one in the dashboard). Required.",
           "isRequired": true,
           "isSecret": true
         },
