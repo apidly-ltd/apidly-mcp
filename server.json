@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://apidly.com",
-  "version": "0.1.49",
+  "version": "0.1.50",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/apidly-ltd/apidly-mcp/releases/download/v0.1.49/apidly-mcp-0.1.49.mcpb",
-      "fileSha256": "472e4b77217b7a4d56193688885d00cd9fab1a9168199f7467d7a766c83eb92d",
+      "identifier": "https://github.com/apidly-ltd/apidly-mcp/releases/download/v0.1.50/apidly-mcp-0.1.50.mcpb",
+      "fileSha256": "0367329b90adbbaec8b4b15fca31254f7f2926dfb45f2a545541d7e3c86d879f",
       "transport": {
         "type": "stdio"
       },

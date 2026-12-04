@@ -5,6 +5,12 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-04
+
+### Changed
+
+- Interruptible servers are described as interrupted (stopped) when the capacity is needed, not paused, in the price estimate note.
+
 ## [0.1.49] - 2026-12-04
 
 - Server reports its name as apidly; README install links.

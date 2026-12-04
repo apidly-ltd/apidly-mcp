@@ -479,7 +479,7 @@ export function buildTools(client, options = {}) {
         : {}),
       note:
         pricing === "interruptible"
-          ? "Estimate from the current list price; an interruptible server can be paused when the capacity is needed. Nothing was created."
+          ? "Estimate from the current list price; an interruptible server can be interrupted (stopped) when the capacity is needed. Nothing was created."
           : "Estimate from the current list price; it is charged while the server runs, and the disk part also while it is stopped. Nothing was created.",
     };
   };

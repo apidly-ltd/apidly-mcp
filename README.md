@@ -23,7 +23,7 @@ SDK is carried inside the package). Install from the [GitHub release](https://gi
 **Any other client:** install the downloaded `apidly-mcp-0.1.49.tgz`.
 
 ```bash
-npm install -g ./apidly-mcp-0.1.49.tgz
+npm install -g ./apidly-mcp-0.1.50.tgz
 APIDLY_API_KEY=... apidly-mcp                       # reads only
 APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 ```
@@ -150,7 +150,7 @@ and `tools/list` carries `ttlMs` and `cacheScope`. A request naming a version th
 ## Check that it starts
 
 ```bash
-APIDLY_API_KEY=... apidly-mcp --read-only    # prints "apidly-mcp 0.1.49 ready (read-only)" on stderr, then waits; Ctrl+C
+APIDLY_API_KEY=... apidly-mcp --read-only    # prints "apidly-mcp 0.1.50 ready (read-only)" on stderr, then waits; Ctrl+C
 ```
 
 The tool list is read when the client starts the server: restart it (or reload the client's MCP servers) after changing
