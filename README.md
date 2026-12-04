@@ -7,7 +7,7 @@
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)
 [![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
 
-> **Status:** pre-1.0. Install from https://apidly.com/docs/open-source-tools or the [GitHub release](https://github.com/apidly-ltd/apidly-mcp/releases/tag/v0.1.49); the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
+> **Status:** pre-1.0. Install from https://apidly.com/docs/open-source-tools or the [GitHub release](https://github.com/apidly-ltd/apidly-mcp/releases/tag/v0.1.50); the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
@@ -16,11 +16,11 @@ list and show servers, read logs, usage, balance, webhooks, launch requests, sto
 endpoints. With `--allow-writes` it can also launch, start, stop, restart and destroy servers, name them, set auto-stop
 rules, alerts and scheduled stops, save a server as a template, change, pause and resume serverless endpoints, queue and
 cancel their jobs, save SSH keys and make top-up payment links. Node 18+, no dependencies (the JavaScript
-SDK is carried inside the package). Install from the [GitHub release](https://github.com/apidly-ltd/apidly-mcp/releases/tag/v0.1.49) (more at https://apidly.com/docs/open-source-tools).
+SDK is carried inside the package). Install from the [GitHub release](https://github.com/apidly-ltd/apidly-mcp/releases/tag/v0.1.50) (more at https://apidly.com/docs/open-source-tools).
 
-**Claude Desktop and other MCPB clients:** open `apidly-mcp-0.1.49.mcpb` from the release. It asks for your API key and, if you want, a price cap.
+**Claude Desktop and other MCPB clients:** open `apidly-mcp-0.1.50.mcpb` from the release. It asks for your API key and, if you want, a price cap.
 
-**Any other client:** install the downloaded `apidly-mcp-0.1.49.tgz`.
+**Any other client:** install the downloaded `apidly-mcp-0.1.50.tgz`.
 
 ```bash
 npm install -g ./apidly-mcp-0.1.50.tgz
