@@ -661,7 +661,7 @@
  * @property {string[]} [tags] up to 10 tags, each `[a-z0-9][a-z0-9-_.:]{0,31}`
  * @property {string[]} [fallbackPlanIds] up to 2 plan ids to try, in order, when the main plan has no machine
  * @property {boolean} [allowSelfStop] let the server stop itself with its per-server token
- * @property {"container" | "vm"} [kind] `vm`: launch a full virtual machine (the template must be a virtual machine template, for example `ubuntu-22-04-vm`; SSH only, consumer GPUs, on-demand: no `pricing: "interruptible"`, `webTerminal` or `volumeId`). Optional: the template decides, a value that disagrees is refused (`template_kind_mismatch`)
+ * @property {"container" | "vm"} [kind] `vm`: launch a full virtual machine (the template must be a virtual machine template, for example `ubuntu-22-04-vm`; SSH only, on some GPU plans, on-demand: no `pricing: "interruptible"`, `webTerminal` or `volumeId`). Optional: the template decides, a value that disagrees is refused (`template_kind_mismatch`)
  * @property {boolean} [webTerminal] reserve one extra port and run a browser terminal on the server (only while the platform offers it; read the address and password with `servers.terminal`)
  * @property {string[]} [variableSetIds] saved variable sets to attach (ids or names, up to 5; `variableSets`); a later set wins, a variable in `env` wins over every set
  * @property {number} [count] launch this many identical servers, 1 to 10 (default 1), named `<label>-1` ... `<label>-N`; the balance must cover all of them. Above 1 the answer is a `ServerBatch` (202). Needs no `volumeId`

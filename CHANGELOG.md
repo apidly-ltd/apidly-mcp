@@ -5,6 +5,10 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-04
+
+- Clearer description of virtual-machine servers.
+
 ## [0.1.47] - 2026-12-04
 
 - Product name in package descriptions and docs is now plain "Apidly"

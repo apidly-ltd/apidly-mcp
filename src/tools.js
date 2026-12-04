@@ -889,7 +889,7 @@ export function buildTools(client, options = {}) {
             type: "string",
             enum: ["container", "vm"],
             description:
-              'Pass "vm" to launch a full virtual machine (a whole operating system reached by SSH only, no web portal; consumer GPUs, on-demand, takes minutes to start): templateId must be a virtual machine template (list_templates shows kind "vm"), and it cannot be interruptible or use webTerminal or a volume. Optional: the template decides.',
+              'Pass "vm" to launch a full virtual machine (a whole operating system reached by SSH only, no web portal; on some GPU plans, on-demand, takes minutes to start): templateId must be a virtual machine template (list_templates shows kind "vm"), and it cannot be interruptible or use webTerminal or a volume. Optional: the template decides.',
           },
           automation: {
             type: "object",
