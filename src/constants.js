@@ -1,4 +1,4 @@
-export const MCP_VERSION = "0.1.44";
+export const MCP_VERSION = "0.1.46";
 export const SERVER_NAME = "apidly-cloud";
 /** Newest first. The server answers `initialize` with the client's version when it is listed, else with the first. */
 export const PROTOCOL_VERSIONS = [

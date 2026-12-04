@@ -493,7 +493,7 @@ export class Apidly {
       /** Change a server's label. @param {string} id @param {string} label @param {RequestOptions} [o] @returns {Promise<{ server: import("./types.js").Server }>} */
       rename: (id, label, o) =>
         call("servers.rename", { id }, { body: { label }, ...o }),
-      /** Set the server's note (plain text, up to 2,000 characters; stays with us, never sent to the host), or clear it with null. @param {string} id @param {string | null} note @param {RequestOptions} [o] @returns {Promise<{ server: import("./types.js").Server }>} */
+      /** Set the server's note (plain text, up to 2,000 characters; stored in Apidly only, never written to the server), or clear it with null. @param {string} id @param {string | null} note @param {RequestOptions} [o] @returns {Promise<{ server: import("./types.js").Server }>} */
       setNote: (id, note, o) =>
         call("servers.tag", { id }, { body: { note }, ...o }),
       /**

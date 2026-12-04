@@ -19,7 +19,7 @@ cancel their jobs, save SSH keys and make top-up payment links. Node 18+, no dep
 SDK is carried inside the package). Install the downloaded file.
 
 ```bash
-npm install -g ./apidly-mcp-0.1.44.tgz
+npm install -g ./apidly-mcp-0.1.46.tgz
 APIDLY_API_KEY=... apidly-mcp                       # reads only
 APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 ```
@@ -65,7 +65,7 @@ back as `cursor` for the next page (null means there is no more).
 
 | Tool | Filters |
 | --- | --- |
-| `list_plans` | `gpu`, `minVramGb`, `maxVramGb`, `minDiskGb`, `minRamGb`, `minVcpus`, `region` (na, eu, ap, other), `hosting` (datacenter, independent, any), `maxPriceUsd`, `minPerfIndex` (Apidly performance index, reference GPU = 100), `availability` (available, limited, unavailable), `sort` (recommended, price, perf, perf_per_dollar, vram), `minGpus`, `maxGpus`, `cpuFamily`, `minDiskBandwidthMBps`, `minPcieBandwidthGBps`, `staticIp`, `minDownMbps`, `minUpMbps`, `minCudaMajor`, `directPorts`, `reliability` (high), `maxInterruptiblePriceUsd`, `query` (one line such as `vram>=24 gpus>=2 price<1.5`), `cursor` |
+| `list_plans` | `gpu`, `minVramGb`, `maxVramGb`, `minDiskGb`, `minRamGb`, `minVcpus`, `region` (na, eu, ap, other), `hosting` (infrastructure tier), `maxPriceUsd`, `minPerfIndex` (Apidly performance index, reference GPU = 100), `availability` (available, limited, unavailable), `sort` (recommended, price, perf, perf_per_dollar, vram), `minGpus`, `maxGpus`, `cpuFamily`, `minDiskBandwidthMBps`, `minPcieBandwidthGBps`, `staticIp`, `minDownMbps`, `minUpMbps`, `minCudaMajor`, `directPorts`, `reliability` (high), `maxInterruptiblePriceUsd`, `query` (one line such as `vram>=24 gpus>=2 price<1.5`), `cursor` |
 | `list_servers` | `status` (one or several, comma-separated), `q` (text in the label or id), `pricing` (on_demand, interruptible), `tag` (comma-separated, all must match), `includeDestroyed`, `cursor` |
 | `list_templates` | `q` (text in the name, slug, summary, image or category), `category`, `source` (builtin, own), `vramGb` (templates that run on a GPU with that much memory), `cursor` |
 | `get_usage` | `from`, `to`, `groupBy` (instance, day, gpu, member, template, tag) |

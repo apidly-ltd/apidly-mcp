@@ -24,12 +24,12 @@ const CONSTRAINTS_SCHEMA = {
     hosting: {
       type: "string",
       enum: ["datacenter", "independent"],
-      description: "Kind of host.",
+      description: "Filter by infrastructure tier.",
     },
     reliability: {
       type: "string",
       enum: ["high"],
-      description: "high: only high-reliability machines.",
+      description: "Filter by reliability tier: high.",
     },
     minCpuCores: {
       type: "integer",
@@ -47,13 +47,13 @@ const CONSTRAINTS_SCHEMA = {
       type: "integer",
       minimum: 1,
       maximum: 100_000,
-      description: "Least download speed in Mbps.",
+      description: "Least inbound bandwidth in Mbps.",
     },
     minUpMbps: {
       type: "integer",
       minimum: 1,
       maximum: 100_000,
-      description: "Least upload speed in Mbps.",
+      description: "Least outbound bandwidth in Mbps.",
     },
     minCudaMajor: {
       type: "integer",
@@ -63,7 +63,7 @@ const CONSTRAINTS_SCHEMA = {
     },
     directPorts: {
       type: "boolean",
-      description: "Only machines with directly reachable ports.",
+      description: "Require direct port access.",
     },
     cpuFamily: {
       type: "string",
@@ -479,7 +479,7 @@ export function buildTools(client, options = {}) {
         : {}),
       note:
         pricing === "interruptible"
-          ? "Estimate from the current list price; an interruptible server can be paused when demand rises. Nothing was created."
+          ? "Estimate from the current list price; an interruptible server can be paused when the capacity is needed. Nothing was created."
           : "Estimate from the current list price; it is charged while the server runs, and the disk part also while it is stopped. Nothing was created.",
     };
   };
@@ -641,8 +641,7 @@ export function buildTools(client, options = {}) {
         hosting: {
           type: "string",
           enum: ["datacenter", "independent", "any"],
-          description:
-            "Hosting filter: datacenter, independent, or any (default).",
+          description: "Filter by infrastructure tier.",
         },
         maxPriceUsd: {
           type: "number",
@@ -725,14 +724,14 @@ export function buildTools(client, options = {}) {
           minimum: 0,
           maximum: 100_000,
           description:
-            "Only plans with a machine that downloads at this many Mbps or more.",
+            "Only plans with at least this inbound bandwidth in Mbps.",
         },
         minUpMbps: {
           type: "integer",
           minimum: 0,
           maximum: 100_000,
           description:
-            "Only plans with a machine that uploads at this many Mbps or more.",
+            "Only plans with at least this outbound bandwidth in Mbps.",
         },
         minCudaMajor: {
           type: "integer",
@@ -743,13 +742,12 @@ export function buildTools(client, options = {}) {
         },
         directPorts: {
           type: "boolean",
-          description:
-            "true: only plans with a machine whose ports can be reached directly.",
+          description: "true: only plans with direct port access.",
         },
         reliability: {
           type: "string",
           enum: ["high"],
-          description: "high: only plans with a high reliability machine.",
+          description: "Filter by reliability tier: high.",
         },
         query: {
           type: "string",
@@ -2305,7 +2303,7 @@ export function buildTools(client, options = {}) {
       ),
       tool(
         "set_server_label",
-        "Rename a server and/or set its note (plain text kept with us, never sent to the host; an empty note clears it).",
+        "Rename a server and/or set its note (plain text, stored in Apidly only, never written to the server; an empty note clears it).",
         schema(
           {
             serverId: id("Server id, as listed by list_servers."),

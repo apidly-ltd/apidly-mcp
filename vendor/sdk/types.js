@@ -94,7 +94,7 @@
  * @property {string | null} templateId
  * @property {string} label
  * @property {string[]} tags your own tags (up to 10)
- * @property {string | null} [note] your free-text note (plain text, up to 2,000 characters); never sent to the host
+ * @property {string | null} [note] your free-text note (plain text, up to 2,000 characters); stored in Apidly only, never written to the server
  * @property {ServerStatus} status
  * @property {"on_demand" | "interruptible"} pricing
  * @property {string | null} statusMessage
@@ -168,8 +168,8 @@
  * @property {string | null} driverVersion
  * @property {number | null} gpuMemBwGBs
  * @property {"datacenter" | "independent" | null} hosting
- * @property {number | null} netDownMbps download speed in Mbps, rounded (approximate)
- * @property {number | null} netUpMbps upload speed in Mbps, rounded (approximate)
+ * @property {number | null} netDownMbps inbound bandwidth in Mbps, rounded (approximate)
+ * @property {number | null} netUpMbps outbound bandwidth in Mbps, rounded (approximate)
  * @property {"na" | "eu" | "ap" | "other" | null} regionGroup
  */
 
@@ -240,7 +240,7 @@
  * @property {string} [transferPriceMicrosPerGb] price per GB of data transfer beyond the included amount for this configuration; 20000 ($0.02) unless it shows another price
  * @property {string} [transferPriceUsdPerGb]
  * @property {Availability} availability
- * @property {[number, number, string, number][]} [variants] `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting 1 datacenter, 0 independent; machines a band (1, 2, 5, 10, 20, 50... meaning that many or more)
+ * @property {[number, number, string, number][]} [variants] `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting tier 1 or 0; machines a band (1, 2, 5, 10, 20, 50... meaning that many or more)
  * @property {number[] | null} [fx] what the plan's machines can offer (see the API reference for `Plan.fx`)
  * @property {number | null} [performanceIndex] Apidly performance index: one GPU of the reference model = 100
  * @property {number | null} [perf] deprecated name of `performanceIndex` (same value)
@@ -267,7 +267,7 @@
  * @property {number} [minDownMbps] 1 to 100000
  * @property {number} [minUpMbps] 1 to 100000
  * @property {number} [minCudaMajor] 11 to 30
- * @property {boolean} [directPorts] only machines with directly reachable ports
+ * @property {boolean} [directPorts] require direct port access
  * @property {"amd-epyc" | "amd-ryzen" | "amd-threadripper" | "intel-xeon" | "intel-core" | "other"} [cpuFamily] CPU model family
  * @property {number} [minDiskBandwidthMBps] disk read speed in MB per second, at least (1 to 100000)
  * @property {number} [minPcieBandwidthGBps] CPU-to-GPU (PCIe) bandwidth in GB per second, at least (0.1 to 1000)
@@ -306,7 +306,7 @@
  * @property {"ssh" | "jupyter" | "app"} launchMode
  * @property {"container" | "vm"} [kind] `vm`: a full virtual machine from one of our whole-OS images (`image` is its key; SSH only)
  * @property {Record<string, string>} env
- * @property {Record<string, any>[]} ports
+ * @property {{ port: number, protocol: "tcp" | "udp", label?: string }[]} ports
  * @property {number} defaultDiskGb
  * @property {number} minVramGb
  * @property {number | null} [recommendedVramGb]
@@ -567,11 +567,11 @@
  * @property {number} [minDiskBandwidthMBps] some machine reads its disk at this many MB/s or more
  * @property {number} [minPcieBandwidthGBps] some machine has this much CPU-to-GPU bandwidth, GB/s (compared at 0.1)
  * @property {boolean | "true" | "false"} [staticIp] true: some machine has a fixed public address
- * @property {number} [minDownMbps] some machine downloads at this many Mbps or more
- * @property {number} [minUpMbps] some machine uploads at this many Mbps or more
+ * @property {number} [minDownMbps] some machine has this much inbound bandwidth in Mbps or more
+ * @property {number} [minUpMbps] some machine has this much outbound bandwidth in Mbps or more
  * @property {number} [minCudaMajor] some machine supports this CUDA major version or newer
- * @property {boolean | "true" | "false"} [directPorts] true: some machine has directly reachable ports
- * @property {"high"} [reliability] some machine is in the high reliability band
+ * @property {boolean | "true" | "false"} [directPorts] true: some machine has direct port access
+ * @property {"high"} [reliability] some machine is in the high reliability tier
  * @property {string} [query] the same filters as one line, e.g. `vram>=24 gpus>=2 price<1.5 sort=perf_per_dollar`
  */
 /** @typedef {{ limit?: number, cursor?: string } & PlanListParamsExtra} PlanListParams */
