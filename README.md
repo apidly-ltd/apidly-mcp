@@ -33,7 +33,7 @@ like "start a ComfyUI server for me" or "stop everything". `--read-only` (or `AP
 Safety rules, all enforced by the server itself:
 
 - **Price first.** `quote_launch` prices a plan and template per running hour without creating anything.
-  `quote_launch`, `check_launch` and `launch_server` also take `constraints` (the hardware the machine must have, the same
+  `quote_launch`, `check_launch` and `launch_server` also take `constraints` (the hardware the server must have, the same
   object as `deploy_server`).
   `launch_server` (from a Quick start goal such as `images`, or a plan and template) needs `maxHourlyUsd` and refuses when
   the quoted price is higher. `--max-hourly-usd N` (or `APIDLY_MCP_MAX_HOURLY_USD`) caps every launch of the session,
