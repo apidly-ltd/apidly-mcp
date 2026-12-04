@@ -14,7 +14,7 @@
 /** @typedef {"owner" | "admin" | "member"} Role */
 /** @typedef {"available" | "limited" | "unavailable"} Availability */
 /** @typedef {"pending_approval" | "approved" | "provisioning" | "active" | "rejected" | "failed" | "cancelled"} DeploymentStatus */
-/** @typedef {"topup" | "usage" | "refund" | "adjustment" | "subscription_credit" | "promo"} LedgerType */
+/** @typedef {"topup" | "usage" | "refund" | "adjustment" | "subscription_credit" | "promo" | "reservation" | "transfer"} LedgerType */
 
 /**
  * @typedef {object} Balance
@@ -132,7 +132,7 @@
  * @property {{ since: string } | null} [outage] Set while the server's machine is offline, confirmed by repeated checks. Nothing is charged for the server from `since` on, its disk included, and it is not deleted for a zero balance, until the machine is back. Null otherwise.
  * @property {{ from: string, to: string } | null} [lastOutage] The last such outage that ended within 30 days. You were not charged for this time. Null when there was none.
  * @property {ServerStatusReason | null} [statusReason] machine-readable reason (see `ServerStatusReason`)
- * @property {"balance" | "hold" | null} [suspendedReason] only while `suspended`: `balance` (add credit, then start) or `hold` (our team put it on hold; only support can lift it, a start is refused with 403 `instance_suspended`)
+ * @property {"balance" | "hold" | null} [suspendedReason] only while `suspended`: `balance` (add credit, then start) or `hold` (Apidly put it on hold; only support can lift it, a start is refused with 403 `instance_suspended`)
  * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} [startError] with `statusReason: start_crashed`: what stopped the app while starting
  * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} [startWarning] while running: a fatal start error the app printed, server kept running
  * @property {{ stage: "downloading_image" | "unpacking_image" | "finishing_setup", minutes?: number, elapsedMinutes?: number, percent: number | null, message: string } | null} [startProgress] progress of the current start step
@@ -185,7 +185,7 @@
  * @property {string} name
  * @property {string} hourlyPriceMicros compute price per hour now
  * @property {boolean} withinAgreed the price, with storage, is within what the original request agreed to
- * @property {string} [hourlyPriceUsd]
+ * @property {string} hourlyPriceUsd
  */
 
 /**
@@ -384,8 +384,8 @@
  * @property {string | null} hostedUrl
  * @property {string | null} pdfUrl
  * @property {string} createdAt
- * @property {string | null} [periodStart]
- * @property {string | null} [periodEnd]
+ * @property {string | null} periodStart
+ * @property {string | null} periodEnd
  */
 
 /**
@@ -451,10 +451,10 @@
  * @property {string | null} message
  * @property {"user" | "admin" | "system"} actorType
  * @property {string} createdAt
- * @property {string | null} [code] stable code of the event, or null
- * @property {Record<string, string | number> | null} [params] values the code refers to
- * @property {string | null} [reason] reason code, e.g. `balance` or `rental_ended`
- * @property {string | null} [keyName] SSH key named by a key event
+ * @property {string | null} code stable code of the event, or null
+ * @property {Record<string, string | number> | null} params values the code refers to
+ * @property {string | null} reason reason code, e.g. `balance` or `rental_ended`
+ * @property {string | null} keyName SSH key named by a key event
  */
 
 /**
@@ -512,11 +512,11 @@
  * @property {number | null} responseCode
  * @property {number | null} durationMs
  * @property {string} createdAt
- * @property {string} [endpointId]
- * @property {boolean} [isTest]
- * @property {string | null} [responseSnippet] first 500 characters of the response
- * @property {string | null} [lastAttemptAt]
- * @property {string | null} [nextAttemptAt]
+ * @property {string} endpointId
+ * @property {boolean} isTest
+ * @property {string | null} responseSnippet first 500 characters of the response
+ * @property {string | null} lastAttemptAt
+ * @property {string | null} nextAttemptAt
  */
 
 /**
@@ -665,7 +665,7 @@
  * @property {boolean} [webTerminal] reserve one extra port and run a browser terminal on the server (only while the platform offers it; read the address and password with `servers.terminal`)
  * @property {string[]} [variableSetIds] saved variable sets to attach (ids or names, up to 5; `variableSets`); a later set wins, a variable in `env` wins over every set
  * @property {number} [count] launch this many identical servers, 1 to 10 (default 1), named `<label>-1` ... `<label>-N`; the balance must cover all of them. Above 1 the answer is a `ServerBatch` (202). Needs no `volumeId`
- * @property {{ maxRuntimeHours?: number | null, idle?: { thresholdPct: number, minutes: number } | null, destroyAt?: string | null, stopAt?: string | null, spendCapCents?: number | null, schedule?: Record<string, any> | null }} [automation] automation rules kept with the request (also while our team reviews it) and applied once the server exists; the answer's `automation.saved` says whether they were stored
+ * @property {{ maxRuntimeHours?: number | null, idle?: { thresholdPct: number, minutes: number } | null, destroyAt?: string | null, stopAt?: string | null, spendCapCents?: number | null, schedule?: Record<string, any> | null }} [automation] automation rules kept with the request (also while Apidly reviews it) and applied once the server exists; the answer's `automation.saved` says whether they were stored
  * @property {string} [shownHourlyMicros] the price you were shown for ONE server, compute plus disk per running hour (`quote.totalHourlyMicros`), in micros as digits. A lower price today is simply used; a higher one is refused (`ConflictError`, code `price_changed`, both prices in `details`) and nothing is created or charged. `shownPrice(quote)` builds the four fields from an estimate
  * @property {string} [shownMaxHourlyMicros] the same for the highest hourly total with `fallbackPlanIds` (`quote.consentHourlyMicros`)
  * @property {string} [shownStorageHourlyMicros] the same for the disk per hour, also charged while stopped (`quote.storageHourlyMicros`)
@@ -748,7 +748,7 @@
  * @typedef {object} EndpointInfo
  * @property {string} id
  * @property {string} name
- * @property {string} status
+ * @property {"active" | "paused" | "stopped"} status
  * @property {EndpointRollout | null} rollout
  * @property {number} rolloutMaxSurge most new workers started above the wanted count while a roll runs (1-5)
  * @property {boolean} autoRollback roll back by itself when a new worker fails its health check during an update (default false; send it on create or update)
@@ -1315,7 +1315,7 @@ export {};
  * @property {string | null} [monthlyBudgetMicros] Monthly budget; null when none, in micros: integer millionths of a US dollar, as a string.
  * @property {string | null} [monthlyBudgetUsd] The same amount as a decimal USD string with six places.
  * @property {number[]} [alertThresholds]
- * @property {boolean} hardStop Servers are stopped when the budget is reached.
+ * @property {boolean} hardStop Whether servers are stopped when spending reaches the budget; spending is checked every minute, so a month can end a few minutes of usage above it.
  * @property {string | null} [lowBalanceThresholdMicros] Low-balance warning level; null = default, in micros: integer millionths of a US dollar, as a string.
  * @property {string | null} [lowBalanceThresholdUsd] The same amount as a decimal USD string with six places.
  * @property {"none" | "ok" | "warn" | "critical" | "reached"} level
@@ -1446,7 +1446,7 @@ export {};
  * @property {string} status Same values as `Server.status`
  * @property {string | null} statusMessage
  * @property {string | null} statusReason Same values as `Server.statusReason`.
- * @property {string | null} [suspendedReason] Same values as `Server.suspendedReason`.
+ * @property {string | null} suspendedReason Same values as `Server.suspendedReason`.
  * @property {string} gpuModel
  * @property {number} gpuCount
  * @property {number} vramGb

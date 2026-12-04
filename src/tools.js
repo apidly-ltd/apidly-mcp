@@ -194,6 +194,14 @@ const idempotencyKeyProp = {
 /** Thrown for a refused call; shown to the model as the tool's error text. */
 export class ToolRefusal extends Error {}
 
+/**
+ * Tools that only work while a platform switch is on that production keeps off (see `publicOff` in
+ * apps/web/src/lib/content/feature-gates.json). They stay registered; the README tables leave them out.
+ */
+export const PUBLIC_OFF_TOOLS = Object.freeze({
+  list_reservations: "reserved",
+});
+
 /** Optional limit of the tools that repeat a launch. */
 const REPEAT_PRICE = {
   type: "number",
@@ -816,7 +824,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "deploy_server",
-      "Launch a new GPU server from a plan and a template. It starts costing money at the plan's hourly price until it is stopped or destroyed; our team reviews some new servers before they start (the answer then has server: null and nothing is charged until it runs). Check the price with list_plans and the balance with get_balance first.",
+      "Launch a new GPU server from a plan and a template. It starts costing money at the plan's hourly price until it is stopped or destroyed; Apidly reviews some new servers before they start (the answer then has server: null and nothing is charged until it runs). Check the price with list_plans and the balance with get_balance first.",
       schema(
         {
           planId: id("Plan id from list_plans."),
@@ -889,7 +897,7 @@ export function buildTools(client, options = {}) {
             type: "object",
             maxProperties: 20,
             description:
-              'Optional automation rules kept with the request, the fields of set_server_automation, for example {"maxRuntimeHours": 2} to stop the server after 2 running hours. Kept while our team reviews the request and applied once the server exists.',
+              'Optional automation rules kept with the request, the fields of set_server_automation, for example {"maxRuntimeHours": 2} to stop the server after 2 running hours. Kept while Apidly reviews the request and applied once the server exists.',
           },
           maxHourlyUsd: {
             type: "number",
@@ -1304,7 +1312,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "request_refund",
-      "Ask our staff for a refund: opens a billing ticket with the amount and the reason. No money moves until a person decides.",
+      "Ask for a refund: opens a billing ticket with the amount and the reason. No money moves until a person decides.",
       schema(
         {
           amountCents: {
@@ -2111,7 +2119,7 @@ export function buildTools(client, options = {}) {
       ),
       tool(
         "launch_server",
-        "Start a new GPU server for the person, either from a Quick start goal (chat, images such as ComfyUI, train, notebook, transcribe, api, server) or from planId and templateId. It prices the launch first and refuses when the price per running hour is above maxHourlyUsd (or the server's own limit); then it costs that price while it runs, until it is stopped or destroyed. Some new servers are reviewed by our team before they start (server: null, nothing charged until it runs). Tell the person the quoted price and ask before setting confirm=true.",
+        "Start a new GPU server for the person, either from a Quick start goal (chat, images such as ComfyUI, train, notebook, transcribe, api, server) or from planId and templateId. It prices the launch first and refuses when the price per running hour is above maxHourlyUsd (or the server's own limit); then it costs that price while it runs, until it is stopped or destroyed. Some new servers are reviewed by Apidly before they start (server: null, nothing charged until it runs). Tell the person the quoted price and ask before setting confirm=true.",
         schema(
           {
             goal: {
@@ -2938,7 +2946,7 @@ export function buildTools(client, options = {}) {
       ),
       tool(
         "cancel_server_request",
-        "Cancel a launch request that still waits for our team's review (status pending_approval). Nothing was charged for it; launching later needs a new request. 409 when the request is no longer waiting.",
+        "Cancel a launch request that still waits for Apidly's review (status pending_approval). Nothing was charged for it; launching later needs a new request. 409 when the request is no longer waiting.",
         schema(
           { requestId: id("Request id, as listed by list_server_requests.") },
           ["requestId"]

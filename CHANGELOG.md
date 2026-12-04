@@ -7,6 +7,10 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 - Documentation: contributing guide (bug reports, proposing changes, coding style, test policy), status note and CodeQL / OpenSSF Scorecard badges in the README.
 
+## [0.1.44]
+
+- Synced with the Apidly monorepo (0.1.43 to 0.1.44): wording fixes in tool descriptions, README lists only available tools.
+
 ## [0.1.43]
 
 - Synced with the Apidly monorepo (0.1.41 to 0.1.43): serves the stateless 2026-07-28 protocol revision (`server/discover`, per-request version, cache hints), redacts before truncating, input line cap, request cancellation, refuses `tools/list` cursors, monthly spending cap wording, bundled SDK copy updated.

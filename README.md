@@ -19,7 +19,7 @@ cancel their jobs, save SSH keys and make top-up payment links. Node 18+, no dep
 SDK is carried inside the package). Install the downloaded file.
 
 ```bash
-npm install -g ./apidly-mcp-0.1.43.tgz
+npm install -g ./apidly-mcp-0.1.44.tgz
 APIDLY_API_KEY=... apidly-mcp                       # reads only
 APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 ```
@@ -76,7 +76,6 @@ back as `cursor` for the next page (null means there is no more).
 | `list_activity` | `category`, `actor` (a member user id or an API key id), `from`, `to` (days, UTC), `cursor` |
 | `list_team_members` | `cursor` |
 | `list_statements` | `cursor` |
-| `list_reservations` | `status`, `cursor` |
 | `list_endpoint_requests` | `status` (all, 2xx, 4xx, 5xx, queued_out), `kind` (all, proxy, job), `before` |
 | `list_support_tickets` | `status` (open, pending, closed), `cursor` |
 | `list_volumes` | `cursor` |
@@ -124,8 +123,8 @@ so give a session write access only when you want changes and read what the assi
 | `test_webhook` | Sends one `webhook.test` event to a webhook now. | `--allow-writes` |
 | `check_registry_login` | Tries a saved private registry login against the registry's own sign-in (nothing is pulled): `accepted`, `refused`, or `unchecked` with the reason. | always |
 
-Left out on purpose, whatever the flags: moving money (credit transfers, promo codes, budgets, auto top-up, reserved
-terms, raising a price cap), creating, rotating or revoking API keys, team members, roles and invitations, sub-account
+Left out on purpose, whatever the flags: moving money (credit transfers, promo codes, budgets, auto top-up,
+raising a price cap), creating, rotating or revoking API keys, team members, roles and invitations, sub-account
 changes and closure, secret values, stored registry and cloud credentials, and running commands on a server. The
 reasons are listed per operation in `docs/SURFACES.md`.
 

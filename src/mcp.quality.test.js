@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { MAX_RESULT_CHARS } from "./constants.js";
 import { createServer } from "./protocol.js";
-import { buildTools, formatError } from "./tools.js";
+import { buildTools, formatError, PUBLIC_OFF_TOOLS } from "./tools.js";
 
 const KEY = "apidly_test_key_do_not_leak_42";
 const stub = new Proxy({}, { get: () => () => ({}) });
@@ -142,7 +142,9 @@ describe("README", () => {
     );
     const section = readme.slice(readme.indexOf("## List filters"));
     expect(section.length).toBeGreaterThan(20);
-    for (const t of all.filter((x) => x.name.startsWith("list_"))) {
+    for (const t of all.filter(
+      (x) => x.name.startsWith("list_") && !(x.name in PUBLIC_OFF_TOOLS)
+    )) {
       const required = new Set(t.inputSchema.required ?? []);
       const filters = Object.keys(t.inputSchema.properties).filter(
         (k) => k !== "limit" && !required.has(k)
@@ -158,6 +160,23 @@ describe("README", () => {
         expect(row, `${t.name}.${f}`).toContain(`\`${f}\``);
       }
     }
+  });
+});
+
+describe("README and switches that are off", () => {
+  it("lists no tool of a feature production keeps off, and the tool stays registered", () => {
+    const readme = readFileSync(
+      new URL("../README.md", import.meta.url),
+      "utf8"
+    );
+    for (const name of Object.keys(PUBLIC_OFF_TOOLS)) {
+      expect(readme, name).not.toContain(name);
+      expect(
+        all.some((t) => t.name === name),
+        name
+      ).toBe(true);
+    }
+    expect(readme).not.toMatch(/reserved terms|reservation/i);
   });
 });
 

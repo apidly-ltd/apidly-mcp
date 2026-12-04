@@ -406,7 +406,7 @@ export class Apidly {
       /** Copy a shared template (share link token) into your organization. @param {string} token @param {RequestOptions} [o] @returns {Promise<{ template: import("./types.js").Template }>} */
       importShared: (token, o) =>
         call("templates.importShared", { token }, withKey(o)),
-      /** Report a shared template to our staff; opens a support ticket. @param {string} token @param {{ reason: "malware" | "illegal" | "secrets" | "other", details?: string }} body @param {RequestOptions} [o] @returns {Promise<{ ticketId: string }>} */
+      /** Report a shared template for review; opens a support ticket. @param {string} token @param {{ reason: "malware" | "illegal" | "secrets" | "other", details?: string }} body @param {RequestOptions} [o] @returns {Promise<{ ticketId: string }>} */
       reportShared: (token, body, o) =>
         call("templates.reportShared", { token }, { body, ...withKey(o) }),
     };
@@ -459,7 +459,7 @@ export class Apidly {
       /** Every server matching the filters, following `nextCursor` across pages. @param {PageParams & { includeDestroyed?: boolean, status?: string | string[], pricing?: "on_demand" | "interruptible", q?: string, tag?: string | string[] }} [q] @param {RequestOptions} [o] @returns {AsyncGenerator<import("./types.js").Server, void, undefined>} */
       iter: (q, o) => iterate((p) => this.servers.list(p, o), "servers", q),
       /**
-       * Request a server. Resolves with `{ deployment, server, automation }`; `server` is null while our team reviews the
+       * Request a server. Resolves with `{ deployment, server, automation }`; `server` is null while Apidly reviews the
        * request (some new servers are reviewed before they start). `automation` is null unless `body.automation` was sent.
        * A random Idempotency-Key is sent unless you pass `idempotencyKey`. For several identical servers use `createMany`.
        * @param {Omit<import("./types.js").CreateServerParams, "count">} body @param {RequestOptions} [o]
@@ -1352,7 +1352,7 @@ export class Apidly {
     };
 
     this.profile = {
-      /** Display name, language and time zone of the member the key acts for. Needs scope `full`. E-mail, password, two-factor and passkeys are never available through an API key. @param {RequestOptions} [o] @returns {Promise<{ profile: { name: string, locale: string, timeZone: string | null } }>} */
+      /** Display name, language and time zone of the member the key acts for. Needs scope `full`. E-mail, password and two-factor are never available through an API key. @param {RequestOptions} [o] @returns {Promise<{ profile: { name: string, locale: string, timeZone: string | null } }>} */
       get: (o) => call("profile.get", {}, o),
       /** Change the display name, language and/or time zone (IANA name, null = UTC). Needs scope `full`. @param {{ name?: string, locale?: string, timeZone?: string | null }} body @param {RequestOptions} [o] @returns {Promise<{ profile: { name: string, locale: string, timeZone: string | null } }>} */
       update: (body, o) => call("profile.update", {}, { body, ...o }),
