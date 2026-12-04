@@ -19,7 +19,7 @@ cancel their jobs, save SSH keys and make top-up payment links. Node 18+, no dep
 SDK is carried inside the package). Install the downloaded file.
 
 ```bash
-npm install -g ./apidly-mcp-0.1.41.tgz
+npm install -g ./apidly-mcp-0.1.43.tgz
 APIDLY_API_KEY=... apidly-mcp                       # reads only
 APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 ```

@@ -285,8 +285,9 @@ export class Apidly {
       invite: (body, o) => call("team.invite", {}, { body, ...withKey(o) }),
       /** Revoke a pending invitation. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ deleted: boolean, id: string }>} */
       revokeInvitation: (id, o) => call("team.revokeInvitation", { id }, o),
-      /** Create a custom role (owner key, at most 10). `permissions` are names from `listRoles`. Needs scope `full`. @param {{ name: string, description?: string, permissions: string[] }} body @param {RequestOptions} [o] @returns {Promise<{ role: import("./types.js").TeamRole }>} */
-      createRole: (body, o) => call("team.createRole", {}, { body, ...o }),
+      /** Create a custom role (owner key, at most 10). `permissions` are names from `listRoles`. Needs scope `full`. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {{ name: string, description?: string, permissions: string[] }} body @param {RequestOptions} [o] @returns {Promise<{ role: import("./types.js").TeamRole }>} */
+      createRole: (body, o) =>
+        call("team.createRole", {}, { body, ...withKey(o) }),
       /** Replace name, description and permissions of a custom role (owner key). @param {string} id @param {{ name: string, description?: string, permissions: string[] }} body @param {RequestOptions} [o] @returns {Promise<{ role: import("./types.js").TeamRole }>} */
       updateRole: (id, body, o) =>
         call("team.updateRole", { id }, { body, ...o }),
@@ -321,6 +322,8 @@ export class Apidly {
       iter: (q, o) => iter("plans.list", "plans")(q, o),
       /** 30-day price and availability of one plan as seen in our catalogue (`days` holds `null` where there is no snapshot). @param {string} id @param {RequestOptions} [o] @returns {Promise<{ planId: string, days: (Record<string, any> | null)[], minMicros: string | null, maxMicros: string | null, observedDays: number }>} */
       history: (id, o) => call("plans.history", { id }, o),
+      /** The public price list, the same figures as the pricing page; no key needed. @param {{ gpu?: string, min_vram?: number }} [q] @param {RequestOptions} [o] @returns {Promise<any>} */
+      public: (q, o) => call("plans.public", {}, { query: q, ...o }),
       /** Plans the key's member is watching. @param {RequestOptions} [o] @returns {Promise<{ planIds: string[] }>} */
       listWatches: (o) => call("plans.listWatches", {}, o),
       /** Watch an unavailable plan for 14 days: one email to the key's member when it is back. `consent: true` is their request for that email. @param {string} planId @param {RequestOptions} [o] @returns {Promise<{ watch: { planId: string, expiresAt: string } }>} */
@@ -371,14 +374,14 @@ export class Apidly {
       update: (id, body, o) => call("templates.update", { id }, { body, ...o }),
       /** Deletes the template, or hides it when servers still use it. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ deleted: boolean, hidden: boolean }>} */
       delete: (id, o) => call("templates.delete", { id }, o),
-      /** Creates a public share link (`/t/{token}`); secrets, registry logins and (by default) the start script are never shared. Needs scope `full`. @param {string} id @param {{ displayName?: string | null, includeStartScript?: boolean, expiresInDays?: number | null }} [body] @param {RequestOptions} [o] @returns {Promise<{ share: Record<string, any> }>} */
+      /** Creates a public share link (`/t/{token}`); secrets, registry logins and (by default) the start script are never shared. Needs scope `full`. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} id @param {{ displayName?: string | null, includeStartScript?: boolean, expiresInDays?: number | null }} [body] @param {RequestOptions} [o] @returns {Promise<{ share: Record<string, any> }>} */
       share: (id, body, o) =>
-        call("templates.share", { id }, { body: body ?? {}, ...o }),
+        call("templates.share", { id }, { body: body ?? {}, ...withKey(o) }),
       /** Revokes one link (`shareId`) or every active link of the template. @param {string} id @param {{ shareId?: string }} [q] @param {RequestOptions} [o] @returns {Promise<{ revoked: number }>} */
       unshare: (id, q, o) =>
         call("templates.unshare", { id }, { query: q, ...o }),
-      /** Copies one of your organization's templates under a new id. Needs scope `full`. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ template: import("./types.js").Template }>} */
-      duplicate: (id, o) => call("templates.duplicate", { id }, o),
+      /** Copies one of your organization's templates under a new id. Needs scope `full`. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ template: import("./types.js").Template }>} */
+      duplicate: (id, o) => call("templates.duplicate", { id }, withKey(o)),
       /** Revision history, newest first (secret values are never included). @param {string} id @param {RequestOptions} [o] @returns {Promise<{ revisions: Record<string, any>[] }>} */
       listRevisions: (id, o) => call("templates.listRevisions", { id }, o),
       /** Restores an older revision as a new one; history is never rewritten. Needs scope `full`. @param {string} id @param {number} rev @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
@@ -1279,8 +1282,8 @@ export class Apidly {
     this.alerts = {
       /** The organization's alerts; with `serverId`, that server's and the organization-wide ones. @param {{ serverId?: string }} [q] @param {RequestOptions} [o] @returns {Promise<{ alerts: Record<string, any>[] }>} */
       list: (q, o) => call("alerts.list", {}, { query: q, ...o }),
-      /** `{ kind: "gpu_idle" | "disk_full" | "gpu_memory" | "server_stopped" | "spend_today", serverId?, thresholdPercent?, minutes?, amountCents?, enabled? }`; without `serverId` it covers every server. `{ kind: "gpu_idle" }` alone is the "idle for 30 minutes" preset. @param {Record<string, any>} body @param {RequestOptions} [o] @returns {Promise<{ alert: Record<string, any> }>} */
-      create: (body, o) => call("alerts.create", {}, { body, ...o }),
+      /** `{ kind: "gpu_idle" | "disk_full" | "gpu_memory" | "server_stopped" | "spend_today", serverId?, thresholdPercent?, minutes?, amountCents?, enabled? }`; without `serverId` it covers every server. `{ kind: "gpu_idle" }` alone is the "idle for 30 minutes" preset. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {Record<string, any>} body @param {RequestOptions} [o] @returns {Promise<{ alert: Record<string, any> }>} */
+      create: (body, o) => call("alerts.create", {}, { body, ...withKey(o) }),
       /** One alert rule by id. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ alert: Record<string, any> }>} */
       get: (id, o) => call("alerts.get", { id }, o),
       /** Level or switch only (`thresholdPercent`, `minutes`, `amountCents`, `enabled`); kind and server never change. @param {string} id @param {Record<string, any>} body @param {RequestOptions} [o] @returns {Promise<{ alert: Record<string, any> }>} */
@@ -1314,14 +1317,14 @@ export class Apidly {
         call("support.listTickets", {}, { query: q, ...o }),
       /** Every support ticket, following `nextCursor` across pages. @param {PageParams & { status?: "open" | "pending" | "closed" }} [q] @param {RequestOptions} [o] @returns {AsyncGenerator<Record<string, any>, void, undefined>} */
       iterTickets: (q, o) => iter("support.listTickets", "tickets")(q, o),
-      /** Open a ticket. `priority` is low, normal (default) or high. @param {{ subject: string, message: string, category?: string, priority?: "low" | "normal" | "high", serverId?: string }} body @param {RequestOptions} [o] @returns {Promise<{ ticket: Record<string, any> }>} */
+      /** Open a ticket. `priority` is low, normal (default) or high. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {{ subject: string, message: string, category?: string, priority?: "low" | "normal" | "high", serverId?: string }} body @param {RequestOptions} [o] @returns {Promise<{ ticket: Record<string, any> }>} */
       createTicket: (body, o) =>
-        call("support.createTicket", {}, { body, ...o }),
+        call("support.createTicket", {}, { body, ...withKey(o) }),
       /** One ticket with its messages, oldest first. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ ticket: Record<string, any> }>} */
       getTicket: (id, o) => call("support.getTicket", { id }, o),
-      /** Reply to a ticket (reopens it; 409 `ticket_closed` on a closed one). @param {string} id @param {string} message @param {RequestOptions} [o] @returns {Promise<{ message: Record<string, any> }>} */
+      /** Reply to a ticket (reopens it; 409 `ticket_closed` on a closed one). A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} id @param {string} message @param {RequestOptions} [o] @returns {Promise<{ message: Record<string, any> }>} */
       reply: (id, message, o) =>
-        call("support.reply", { id }, { body: { message }, ...o }),
+        call("support.reply", { id }, { body: { message }, ...withKey(o) }),
       /** Close a ticket. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ ok: boolean }>} */
       close: (id, o) => call("support.close", { id }, o),
     };
@@ -1398,6 +1401,24 @@ export class Apidly {
        */
       resolve: (model, q, o) =>
         call("models.resolve", {}, { body: { model, ...q }, ...o }),
+      /** Model API: the models served per token, with prices per input and output token as USD strings. No key needed. 404 `feature_unavailable` while the Model API is off. @param {RequestOptions} [o] @returns {Promise<{ object: "list", data: { id: string, object: "model", created: number, owned_by: string, name: string, type: "chat" | "embedding", context_length: number, max_output_tokens: number, quantization: string | null, pricing: { prompt: string, completion: string }, supported_parameters: string[] }[] }>} */
+      list: (o) => call("models.list", {}, o),
+      /** Model API: an OpenAI-compatible chat completion, charged per token to the balance. Not streamed here; for `stream: true` point an OpenAI client at `https://apidly.com/v1`. @param {{ model: string, messages: unknown[] } & Record<string, unknown>} body @param {RequestOptions} [o] @returns {Promise<any>} */
+      chatCompletions: (body, o) =>
+        call(
+          "models.chatCompletions",
+          {},
+          { body: { ...body, stream: false }, ...o }
+        ),
+      /** Model API: an OpenAI-compatible text completion, charged per token. Not streamed here. @param {{ model: string, prompt: string | string[] } & Record<string, unknown>} body @param {RequestOptions} [o] @returns {Promise<any>} */
+      completions: (body, o) =>
+        call(
+          "models.completions",
+          {},
+          { body: { ...body, stream: false }, ...o }
+        ),
+      /** Model API: OpenAI-compatible embeddings, charged per input token. @param {{ model: string, input: string | string[] } & Record<string, unknown>} body @param {RequestOptions} [o] @returns {Promise<any>} */
+      embeddings: (body, o) => call("models.embeddings", {}, { body, ...o }),
     };
 
     this.secrets = {

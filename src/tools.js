@@ -587,7 +587,7 @@ export function buildTools(client, options = {}) {
   const all = [
     tool(
       "list_plans",
-      "List the GPU plans that can be rented, with live hourly price and availability. Filter by GPU text, memory, GPU count, region or price, or write the filters as one `query` line; sorted by `sort`.",
+      "List the GPU plans that can be launched, with live hourly price and availability. Filter by GPU text, memory, GPU count, region or price, or write the filters as one `query` line; sorted by `sort`.",
       schema({
         gpu: {
           type: "string",
@@ -816,7 +816,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "deploy_server",
-      "Rent a new GPU server from a plan and a template. It starts costing money at the plan's hourly price until it is stopped or destroyed; our team reviews some new servers before they start (the answer then has server: null and nothing is charged until it runs). Check the price with list_plans and the balance with get_balance first.",
+      "Launch a new GPU server from a plan and a template. It starts costing money at the plan's hourly price until it is stopped or destroyed; our team reviews some new servers before they start (the answer then has server: null and nothing is charged until it runs). Check the price with list_plans and the balance with get_balance first.",
       schema(
         {
           planId: id("Plan id from list_plans."),
@@ -2357,7 +2357,7 @@ export function buildTools(client, options = {}) {
               o
             )
           ),
-        { write: true }
+        { write: true, keyed: true }
       ),
       tool(
         "schedule_server_stop",
@@ -2613,7 +2613,7 @@ export function buildTools(client, options = {}) {
       ),
       tool(
         "update_endpoint_settings",
-        "Change a serverless endpoint's scaling and safety settings: workers kept and allowed, idle time, concurrency, the hourly spend cap, the hard monthly spending cap and what happens at it (resume at a new month or stay paused; release a stopped endpoint's workers so their disks stop billing), the queue and job time limits, its own request rate limit, and automatic rollback of a failing rolling update. Only the fields given change. More minimum workers or a higher cap cost more money; tell the person. The image, disk and variables are not changed here (that starts a rolling update: use the console).",
+        "Change a serverless endpoint's scaling and safety settings: workers kept and allowed, idle time, concurrency, the hourly spend cap, the monthly spending cap and what happens at it (resume at a new month or stay paused; release a stopped endpoint's workers so their disks stop billing), the queue and job time limits, its own request rate limit, and automatic rollback of a failing rolling update. Only the fields given change. More minimum workers or a higher cap cost more money; tell the person. The image, disk and variables are not changed here (that starts a rolling update: use the console).",
         schema(
           {
             endpointId,
@@ -2662,7 +2662,7 @@ export function buildTools(client, options = {}) {
               minimum: 0,
               maximum: 100_000,
               description:
-                "Monthly spending cap per UTC month (checked every minute), US dollars (0.01 to 100000); 0 removes it. At the cap an active endpoint pauses itself and releases its workers.",
+                "Monthly spending cap per UTC month, US dollars (0.01 to 100000); 0 removes it. Checked every minute: at the cap an active endpoint pauses itself and releases its workers.",
             },
             resumeAtNewMonth: {
               type: "boolean",
@@ -3016,7 +3016,7 @@ export function buildTools(client, options = {}) {
             )
           );
         },
-        { write: true }
+        { write: true, keyed: true }
       ),
       tool(
         "update_alert",
@@ -3128,7 +3128,7 @@ export function formatError(e) {
   if (status === null) {
     // Network failure or timeout (the SDK's ConnectionError): nothing reached the API, or its answer never came.
     return e?.name === "ConnectionError"
-      ? `${message}\nThe request did not get an answer. A read can be repeated; for a change, check with the matching list or get tool whether it took effect before repeating it. If it keeps failing, ask the person to check the network and APIDLY_BASE_URL.`
+      ? `${message}\nThe request did not get an answer. A read can be repeated; for a change, check with the matching list or get tool whether it took effect before repeating it. If it keeps failing, ask the person to check the network and APIDLY_API_URL.`
       : message;
   }
   const said = asErrorData(

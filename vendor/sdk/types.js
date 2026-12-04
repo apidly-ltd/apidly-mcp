@@ -137,7 +137,7 @@
  * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} [startWarning] while running: a fatal start error the app printed, server kept running
  * @property {{ stage: "downloading_image" | "unpacking_image" | "finishing_setup", minutes?: number, elapsedMinutes?: number, percent: number | null, message: string } | null} [startProgress] progress of the current start step
  * @property {"finishing" | "unconfirmed" | null} [setupState] while running: `finishing` until the app is usable
- * @property {string | null} [availableUntil] when the machine's rental period ends
+ * @property {string | null} [availableUntil] when the machine's availability period ends
  * @property {MetricSample | null} [metrics] `servers.get` only: latest utilisation reading
  */
 
@@ -244,7 +244,7 @@
  * @property {number[] | null} [fx] what the plan's machines can offer (see the API reference for `Plan.fx`)
  * @property {number | null} [performanceIndex] Apidly performance index: one GPU of the reference model = 100
  * @property {number | null} [perf] deprecated name of `performanceIndex` (same value)
- * @property {number | null} [endsSoon] about how many machines (a band like `variants`) have a rental period that ends within 30 days
+ * @property {number | null} [endsSoon] about how many machines (a band like `variants`) have a availability period that ends within 30 days
  * @property {string | null} [earliestEndAt]
  * @property {string | null} [interruptibleHourlyPriceMicros]
  * @property {string | null} [monthlyPriceMicros]
@@ -753,7 +753,7 @@
  * @property {number} rolloutMaxSurge most new workers started above the wanted count while a roll runs (1-5)
  * @property {boolean} autoRollback roll back by itself when a new worker fails its health check during an update (default false; send it on create or update)
  * @property {number | null} rateLimitPerMinute the endpoint's own proxy limit per minute, all keys together (1-1200); null = the platform limit of 1200 (send it on create or update)
- * @property {string | null} monthlySpendCapMicros hard cap per UTC month on the workers' charges; null = none. Left out on create: the platform's default cap for new endpoints, if any (`monthlySpendCapFromDefault` in the create answer); send `monthlySpendCapUsd: null` for no cap
+ * @property {string | null} monthlySpendCapMicros cap per UTC month on the workers' charges; null = none. Left out on create: the platform's default cap for new endpoints, if any (`monthlySpendCapFromDefault` in the create answer); send `monthlySpendCapUsd: null` for no cap
  * @property {string | null} monthlySpendCapUsd
  * @property {boolean} resumeAtNewMonth paused by the monthly cap: resume by itself when a new UTC month starts below the cap (default false: stays paused; send it on create or update)
  * @property {boolean} releaseStoppedAtCap stopped endpoint at the monthly cap: release its stopped workers so their disks stop billing (default false; send it on create or update). `spendCap.afterCap` in `endpoints.get` shows what keeps charging after the cap
@@ -932,7 +932,7 @@ export {};
  * @property {string} savingMicros Saved against the same hours at the on-demand price, in micros: integer millionths of a US dollar, as a string.
  * @property {string} savingUsd The same amount as a decimal USD string with six places.
  * @property {number} discountBps Share saved, basis points.
- * @property {boolean} beyondAvailability True when the term ends after the machine's rental period (`availableUntil` of the quote): the server stops at that date. Reserving such a term needs `acceptExpiry: true`.
+ * @property {boolean} beyondAvailability True when the term ends after the machine's availability period (`availableUntil` of the quote): the server stops at that date. Reserving such a term needs `acceptExpiry: true`.
  * @property {boolean} canAfford The balance covers the total and stays above one hour of the other servers' spend.
  */
 
@@ -976,7 +976,7 @@ export {};
  * @property {string} [coldStartNote]
  * @property {string | null} [maxHourlySpendMicros] Most all workers may cost together per hour; null = no cap, in micros: integer millionths of a US dollar, as a string.
  * @property {string | null} [maxHourlySpendUsd] The same amount as a decimal USD string with six places.
- * @property {string | null} [monthlySpendCapMicros] Hard cap on this UTC month's charges for the endpoint's workers; at the cap the endpoint pauses itself (`pausedReason: spend_cap`). Null = none., in micros: integer millionths of a US dollar, as a string.
+ * @property {string | null} [monthlySpendCapMicros] Cap on this UTC month's charges for the endpoint's workers, checked every minute; at the cap the endpoint pauses itself (`pausedReason: spend_cap`). Null = none., in micros: integer millionths of a US dollar, as a string.
  * @property {string | null} [monthlySpendCapUsd] The same amount as a decimal USD string with six places.
  * @property {boolean} [resumeAtNewMonth] Paused by the monthly cap: resume by itself when a new UTC month starts below the cap, with a mail to the owner (default false: stays paused). Other pause reasons are never resumed by this.
  * @property {boolean} [releaseStoppedAtCap] Stopped endpoint at the monthly cap: release its stopped workers so their disks stop billing (default false: they are kept and keep billing). See `spendCap.afterCap`.
