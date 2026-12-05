@@ -28,6 +28,44 @@ APIDLY_API_KEY=... apidly-mcp                       # reads only
 APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 ```
 
+## One-click install
+
+These links add a read-only Apidly server to your assistant. It starts from apidly.com with `npx` (Node 18 or newer, no separate install). Your client shows the entry for you to confirm first; afterwards replace `paste-your-key-here` with your API key (create one in the console under API keys).
+
+- [Cursor](https://cursor.com/en/install-mcp?name=apidly&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tYWxsb3ctcmVtb3RlPXJvb3QiLCJodHRwczovL2FwaWRseS5jb20vZG93bmxvYWRzL2FwaWRseS1tY3AudGd6IiwiLS1yZWFkLW9ubHkiXSwiZW52Ijp7IkFQSURMWV9BUElfS0VZIjoicGFzdGUteW91ci1rZXktaGVyZSJ9fQ%3D%3D)
+- [VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522apidly%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522--allow-remote%253Droot%2522%252C%2522https%253A%252F%252Fapidly.com%252Fdownloads%252Fapidly-mcp.tgz%2522%252C%2522--read-only%2522%255D%252C%2522env%2522%253A%257B%2522APIDLY_API_KEY%2522%253A%2522paste-your-key-here%2522%257D%257D)
+- [VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522apidly%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522--allow-remote%253Droot%2522%252C%2522https%253A%252F%252Fapidly.com%252Fdownloads%252Fapidly-mcp.tgz%2522%252C%2522--read-only%2522%255D%252C%2522env%2522%253A%257B%2522APIDLY_API_KEY%2522%253A%2522paste-your-key-here%2522%257D%257D)
+
+The same entry for other clients: the Cursor deep link, the Claude Code and Goose commands, VS Code from a terminal, and the JSON for Zed (`context_servers`). Cline and most other clients take an `mcpServers` entry with `npx` as the command and the same arguments. For Claude Desktop use the MCPB bundle from the GitHub release.
+
+```bash
+# Cursor deep link (for editors that do not open the web link)
+cursor://anysphere.cursor-deeplink/mcp/install?name=apidly&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tYWxsb3ctcmVtb3RlPXJvb3QiLCJodHRwczovL2FwaWRseS5jb20vZG93bmxvYWRzL2FwaWRseS1tY3AudGd6IiwiLS1yZWFkLW9ubHkiXSwiZW52Ijp7IkFQSURMWV9BUElfS0VZIjoicGFzdGUteW91ci1rZXktaGVyZSJ9fQ%3D%3D
+
+# Claude Code
+claude mcp add --env APIDLY_API_KEY=paste-your-key-here --transport stdio apidly -- npx -y --allow-remote=root https://apidly.com/downloads/apidly-mcp.tgz --read-only
+
+# VS Code, from a terminal
+code --add-mcp '{"name":"apidly","type":"stdio","command":"npx","args":["-y","--allow-remote=root","https://apidly.com/downloads/apidly-mcp.tgz","--read-only"],"env":{"APIDLY_API_KEY":"paste-your-key-here"}}'
+
+# Goose (this session only)
+goose session --with-extension "APIDLY_API_KEY=paste-your-key-here npx -y --allow-remote=root https://apidly.com/downloads/apidly-mcp.tgz --read-only"
+```
+
+```json
+{
+  "context_servers": {
+    "apidly": {
+      "command": "npx",
+      "args": ["-y", "--allow-remote=root", "https://apidly.com/downloads/apidly-mcp.tgz", "--read-only"],
+      "env": { "APIDLY_API_KEY": "paste-your-key-here" }
+    }
+  }
+}
+```
+
+These entries are read-only. To let an assistant change things, replace `--read-only` with `--allow-writes` and add `--max-hourly-usd 1.50` (the most, in US dollars, that a launch may cost per running hour). More under “Let an assistant run servers” below.
+
 ## Let an assistant run servers
 
 Out of the box the assistant can only look. It cannot launch, stop, delete or pay for anything, and the tools that would
