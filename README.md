@@ -194,6 +194,22 @@ APIDLY_API_KEY=... apidly-mcp --read-only    # prints "apidly-mcp 0.1.50 ready (
 The tool list is read when the client starts the server: restart it (or reload the client's MCP servers) after changing
 a flag.
 
+## Docker
+
+The image runs the same server over stdio as a non-root user, with no shell and nothing secret inside. It is read-only
+unless you pass `--allow-writes`. Build it from the root of https://github.com/apidly-ltd/apidly-mcp:
+
+```bash
+docker build -t apidly-mcp .
+docker run --rm -i apidly-mcp --version
+docker run --rm -i -e APIDLY_API_KEY apidly-mcp                   # read-only tools
+docker run --rm -i -e APIDLY_API_KEY apidly-mcp --allow-writes    # also the tools that change things
+```
+
+`-e APIDLY_API_KEY` passes the key from your shell without writing it on the command line. The other settings work as
+environment variables too: `APIDLY_MCP_READ_ONLY`, `APIDLY_MCP_ALLOW_WRITES`, `APIDLY_MCP_MAX_HOURLY_USD`. In a client
+config, use `docker` as the command and `["run", "--rm", "-i", "-e", "APIDLY_API_KEY", "apidly-mcp"]` as its arguments.
+
 ## Troubleshooting
 
 - `HTTP 401 ... the API key was refused`: `APIDLY_API_KEY` is wrong, expired or revoked. A server that does not start and

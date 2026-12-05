@@ -1,0 +1,16 @@
+# Only package.json, README, LICENSE/NOTICE, bin, src and vendor go into the image.
+**/node_modules
+**/*.test.js
+node-test
+examples
+coverage
+.git
+.github
+.env
+.env.*
+*.tgz
+*.mcpb
+*.tsbuildinfo
+tsconfig.json
+vitest.config.ts
+.DS_Store
