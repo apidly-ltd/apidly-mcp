@@ -43,6 +43,13 @@ the version in the code and the changelog agree, builds the package and publishe
 token, with provenance). Maintainer checklist: bump the version in the code and the changelog, merge to `main`, then publish a GitHub release
 for the tag.
 
+## Registries
+
+- Official MCP Registry: `server.json` (name `io.github.apidly-ltd/apidly-mcp`, matching `mcpName` in package.json and the label in the Dockerfile).
+  After a release, put the new version, the `.mcpb` asset URL and its SHA-256 into `server.json`, then run the manual workflow
+  `.github/workflows/mcp-registry.yml` (it validates, logs in with GitHub OIDC and publishes). The description is limited to 100 characters.
+- Smithery: publish the release's `.mcpb` bundle; `smithery.yaml` is the container-based fallback.
+
 ## Licence and conduct
 
 By contributing you agree that your contribution is licensed under the Apache License 2.0 (see [LICENSE](./LICENSE)), and

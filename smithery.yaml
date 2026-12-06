@@ -1,0 +1,32 @@
+# Smithery (smithery.ai) start config for the Apidly MCP server (stdio).
+# Preferred Smithery route is the .mcpb bundle attached to each GitHub release (see CONTRIBUTING.md, "Registries");
+# this file is the container-based fallback and uses the Dockerfile in this repo.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    required:
+      - apidlyApiKey
+    properties:
+      apidlyApiKey:
+        type: string
+        title: Apidly API key
+        description: Create one in the Apidly dashboard. Stored as a secret.
+      allowWrites:
+        type: boolean
+        default: false
+        title: Allow writes
+        description: Off by default (read-only). On also enables the tools that launch, stop and cancel servers.
+      maxHourlyUsd:
+        type: number
+        title: Hourly price cap (USD)
+        description: Optional. Launches above this hourly price are refused.
+  commandFunction: |-
+    (config) => ({
+      command: '/nodejs/bin/node',
+      args: ['/app/bin/apidly-mcp.js'].concat(config.allowWrites ? ['--allow-writes'] : []),
+      env: Object.assign(
+        { APIDLY_API_KEY: config.apidlyApiKey },
+        config.maxHourlyUsd ? { APIDLY_MCP_MAX_HOURLY_USD: String(config.maxHourlyUsd) } : {}
+      )
+    })
