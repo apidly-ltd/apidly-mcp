@@ -10,7 +10,7 @@ export class ApidlyError extends Error {
 /** The request never produced an HTTP answer (network down, timeout, DNS). */
 export class ConnectionError extends ApidlyError {}
 
-/** The API answered with an error status. `code` is the stable machine code; branch on it, not on `message`. */
+/** The API answered with an error status. `code` is the stable host code; branch on it, not on `message`. */
 export class ApiError extends ApidlyError {
   /**
    * @param {{ status: number, code: string, message: string, requestId?: string | null, retryAfter?: number | null, fields?: { path: string, message: string }[] | null, docsUrl?: string | null, alternatives?: import("./types.js").Alternative[] | null, details?: Record<string, unknown> | null, body?: unknown }} p
@@ -47,7 +47,7 @@ export class NotFoundError extends ApiError {}
 export class ConflictError extends ApiError {}
 /** 429. See `retryAfter`. */
 export class RateLimitError extends ApiError {}
-/** 5xx (`no_capacity` is a 503: no machine has room right now; `servers.create`, `start`, `restart` and `redeploy` can answer it, so try again later). */
+/** 5xx (`no_capacity` is a 503: no host has room right now; `servers.create`, `start`, `restart` and `redeploy` can answer it, so try again later). */
 export class ServerError extends ApiError {}
 
 /**

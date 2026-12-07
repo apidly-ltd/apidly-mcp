@@ -1,0 +1,14 @@
+{
+  "name": "apidly",
+  "version": "0.1.50",
+  "description": "Price, launch and manage GPU servers on Apidly from Gemini CLI. Read-only by default, with an optional hourly price cap.",
+  "mcpServers": {
+    "apidly": {
+      "command": "node",
+      "args": ["${extensionPath}${/}bin${/}apidly-mcp.js"],
+      "env": {
+        "APIDLY_API_KEY": "$APIDLY_API_KEY"
+      }
+    }
+  }
+}

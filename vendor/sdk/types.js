@@ -120,8 +120,8 @@
  * @property {string | null} destroyedAt
  * @property {string} createdAt
  * @property {Record<string, any> | null} connection only while the server is running
- * @property {{ n: number, of: number } | null} [launchAttempt] while a failed machine is being replaced: attempt `n` of `of`
- * @property {ServerHardware | null} [hardware] hardware facts of the machine, when known
+ * @property {{ n: number, of: number } | null} [launchAttempt] while a failed host is being replaced: attempt `n` of `of`
+ * @property {ServerHardware | null} [hardware] hardware facts of the host, when known
  * @property {string | null} [reservedUntil] end of a running reserved term
  * @property {true} [autoExtend] present only while "move me automatically" is on
  * @property {true} [keepOnStartError] present only while "never close this server automatically on start errors" is on
@@ -129,7 +129,7 @@
  * @property {string | null} [maxHourlyPriceMicros] interruptible: the most charged per hour of compute; null on demand
  * @property {string | null} [maxHourlyPriceUsd]
  * @property {string | null} [interruptedAt]
- * @property {{ since: string } | null} [outage] Set while the server's machine is offline, confirmed by repeated checks. Nothing is charged for the server from `since` on, its disk included, and it is not deleted for a zero balance, until the machine is back. Null otherwise.
+ * @property {{ since: string } | null} [outage] Set while the server's host is offline, confirmed by repeated checks. Nothing is charged for the server from `since` on, its disk included, and it is not deleted for a zero balance, until the host is back. Null otherwise.
  * @property {{ from: string, to: string } | null} [lastOutage] The last such outage that ended within 30 days. You were not charged for this time. Null when there was none.
  * @property {ServerStatusReason | null} [statusReason] machine-readable reason (see `ServerStatusReason`)
  * @property {"balance" | "hold" | null} [suspendedReason] only while `suspended`: `balance` (add credit, then start) or `hold` (Apidly put it on hold; only support can lift it, a start is refused with 403 `instance_suspended`)
@@ -137,7 +137,7 @@
  * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} [startWarning] while running: a fatal start error the app printed, server kept running
  * @property {{ stage: "downloading_image" | "unpacking_image" | "finishing_setup", minutes?: number, elapsedMinutes?: number, percent: number | null, message: string } | null} [startProgress] progress of the current start step
  * @property {"finishing" | "unconfirmed" | null} [setupState] while running: `finishing` until the app is usable
- * @property {string | null} [availableUntil] when the machine's availability period ends
+ * @property {string | null} [availableUntil] when the host's availability period ends
  * @property {MetricSample | null} [metrics] `servers.get` only: latest utilisation reading
  */
 
@@ -240,11 +240,11 @@
  * @property {string} [transferPriceMicrosPerGb] price per GB of data transfer beyond the included amount for this configuration; 20000 ($0.02) unless it shows another price
  * @property {string} [transferPriceUsdPerGb]
  * @property {Availability} availability
- * @property {[number, number, string, number][]} [variants] `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting tier 1 or 0; machines a band (1, 2, 5, 10, 20, 50... meaning that many or more)
- * @property {number[] | null} [fx] what the plan's machines can offer (see the API reference for `Plan.fx`)
+ * @property {[number, number, string, number][]} [variants] `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting tier 1 or 0; hosts a band (1, 2, 5, 10, 20, 50... meaning that many or more)
+ * @property {number[] | null} [fx] what the plan's hosts can offer (see the API reference for `Plan.fx`)
  * @property {number | null} [performanceIndex] Apidly performance index: one GPU of the reference model = 100
  * @property {number | null} [perf] deprecated name of `performanceIndex` (same value)
- * @property {number | null} [endsSoon] about how many machines (a band like `variants`) have a availability period that ends within 30 days
+ * @property {number | null} [endsSoon] about how many hosts (a band like `variants`) have a availability period that ends within 30 days
  * @property {string | null} [earliestEndAt]
  * @property {string | null} [interruptibleHourlyPriceMicros]
  * @property {string | null} [monthlyPriceMicros]
@@ -563,15 +563,15 @@
  * @property {number} [minGpus] least GPUs per server
  * @property {number} [maxGpus] most GPUs per server
  * @property {number} [minDiskGb] least disk the plan comes with
- * @property {LaunchConstraints["cpuFamily"]} [cpuFamily] some machine has a CPU of this family
- * @property {number} [minDiskBandwidthMBps] some machine reads its disk at this many MB/s or more
- * @property {number} [minPcieBandwidthGBps] some machine has this much CPU-to-GPU bandwidth, GB/s (compared at 0.1)
- * @property {boolean | "true" | "false"} [staticIp] true: some machine has a fixed public address
- * @property {number} [minDownMbps] some machine has this much inbound bandwidth in Mbps or more
- * @property {number} [minUpMbps] some machine has this much outbound bandwidth in Mbps or more
- * @property {number} [minCudaMajor] some machine supports this CUDA major version or newer
- * @property {boolean | "true" | "false"} [directPorts] true: some machine has direct port access
- * @property {"high"} [reliability] some machine is in the high reliability tier
+ * @property {LaunchConstraints["cpuFamily"]} [cpuFamily] some host has a CPU of this family
+ * @property {number} [minDiskBandwidthMBps] some host reads its disk at this many MB/s or more
+ * @property {number} [minPcieBandwidthGBps] some host has this much CPU-to-GPU bandwidth, GB/s (compared at 0.1)
+ * @property {boolean | "true" | "false"} [staticIp] true: some host has a fixed public address
+ * @property {number} [minDownMbps] some host has this much inbound bandwidth in Mbps or more
+ * @property {number} [minUpMbps] some host has this much outbound bandwidth in Mbps or more
+ * @property {number} [minCudaMajor] some host supports this CUDA major version or newer
+ * @property {boolean | "true" | "false"} [directPorts] true: some host has direct port access
+ * @property {"high"} [reliability] some host is in the high reliability tier
  * @property {string} [query] the same filters as one line, e.g. `vram>=24 gpus>=2 price<1.5 sort=perf_per_dollar`
  */
 /** @typedef {{ limit?: number, cursor?: string } & PlanListParamsExtra} PlanListParams */
@@ -656,10 +656,10 @@
  * @property {Record<string, string>} [env]
  * @property {string} [volumeId]
  * @property {string} [volumeMountPath]
- * @property {LaunchConstraints} [constraints] hardware the machine must have
+ * @property {LaunchConstraints} [constraints] hardware the host must have
  * @property {"on_demand" | "interruptible"} [pricing]
  * @property {string[]} [tags] up to 10 tags, each `[a-z0-9][a-z0-9-_.:]{0,31}`
- * @property {string[]} [fallbackPlanIds] up to 2 plan ids to try, in order, when the main plan has no machine
+ * @property {string[]} [fallbackPlanIds] up to 2 plan ids to try, in order, when the main plan has no host
  * @property {boolean} [allowSelfStop] let the server stop itself with its per-server token
  * @property {"container" | "vm"} [kind] `vm`: launch a full virtual machine (the template must be a virtual machine template, for example `ubuntu-22-04-vm`; SSH only, on some GPU plans, on-demand: no `pricing: "interruptible"`, `webTerminal` or `volumeId`). Optional: the template decides, a value that disagrees is refused (`template_kind_mismatch`)
  * @property {boolean} [webTerminal] reserve one extra port and run a browser terminal on the server (only while the platform offers it; read the address and password with `servers.terminal`)
@@ -780,7 +780,7 @@
 /**
  * @typedef {object} EndpointModelCache send `{ enabled: true, sizeGb: 50 }` on create or update, `{ enabled: false }` to
  * remove it. The GB are added to each worker's disk and billed as disk; weights are reused by the same worker on its own
- * machine (warm pool, stopped endpoint, restart), never shared between machines.
+ * host (warm pool, stopped endpoint, restart), never shared between hosts.
  * @property {boolean} enabled
  * @property {number} [sizeGb] 10-1000
  * @property {string} [hfHome] `HF_HOME` the workers get
@@ -900,7 +900,7 @@ export {};
  * @property {string} id
  * @property {string} serverId
  * @property {string | null} serverLabel
- * @property {"pending" | "active" | "expired" | "ended_early" | "machine_failed" | "failed"} status `active` during the term; `expired` at its end; `ended_early` when the server was destroyed first (no refund); `machine_failed` when the machine failed (unused part credited); `failed` when the term could not be set up (debit reversed).
+ * @property {"pending" | "active" | "expired" | "ended_early" | "machine_failed" | "failed"} status `active` during the term; `expired` at its end; `ended_early` when the server was destroyed first (no refund); `machine_failed` when the host failed (unused part credited); `failed` when the term could not be set up (debit reversed).
  * @property {number} termMonths
  * @property {number} termDays
  * @property {string} startsAt
@@ -912,7 +912,7 @@ export {};
  * @property {string} hourlyPriceUsd The same amount as a decimal USD string with six places.
  * @property {string} reservedHourlyMicros Reserved compute price per hour, in micros: integer millionths of a US dollar, as a string.
  * @property {string} reservedHourlyUsd The same amount as a decimal USD string with six places.
- * @property {string} creditedMicros Credited back after a machine failure, in micros: integer millionths of a US dollar, as a string.
+ * @property {string} creditedMicros Credited back after a host failure, in micros: integer millionths of a US dollar, as a string.
  * @property {string} creditedUsd The same amount as a decimal USD string with six places.
  * @property {number} savingBps Share saved against the on-demand price, basis points.
  * @property {string} createdAt
@@ -932,7 +932,7 @@ export {};
  * @property {string} savingMicros Saved against the same hours at the on-demand price, in micros: integer millionths of a US dollar, as a string.
  * @property {string} savingUsd The same amount as a decimal USD string with six places.
  * @property {number} discountBps Share saved, basis points.
- * @property {boolean} beyondAvailability True when the term ends after the machine's availability period (`availableUntil` of the quote): the server stops at that date. Reserving such a term needs `acceptExpiry: true`.
+ * @property {boolean} beyondAvailability True when the term ends after the host's availability period (`availableUntil` of the quote): the server stops at that date. Reserving such a term needs `acceptExpiry: true`.
  * @property {boolean} canAfford The balance covers the total and stays above one hour of the other servers' spend.
  */
 
@@ -1148,9 +1148,9 @@ export {};
  * @property {number} sizeGb
  * @property {string} status `available`, `in_use`, ...
  * @property {string | null} [instanceId] The server it is mounted on.
- * @property {string} [region] Country of the machine the volume lives on: English country name, as `Server.region` ("Unknown region" when it could not be read).
+ * @property {string} [region] Country of the host the volume lives on: English country name, as `Server.region` ("Unknown region" when it could not be read).
  * @property {string | null} [regionCode] ISO 3166-1 alpha-2 country code, null when unknown.
- * @property {string | null} [planId] The GPU plan the volume was created for (it lives on a machine that offered it). Null for an older volume placed by region only.
+ * @property {string | null} [planId] The GPU plan the volume was created for (it lives on a host that offered it). Null for an older volume placed by region only.
  * @property {string} [hourlyPriceMicros] Price per hour, in micros: integer millionths of a US dollar, as a string.
  * @property {string} [hourlyPriceUsd] The same amount as a decimal USD string with six places.
  * @property {string | null} [scheduledDeletionAt]

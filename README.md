@@ -1,17 +1,17 @@
 # Apidly MCP server
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/apidly-ltd/apidly-mcp/blob/main/LICENSE)
 [![CI](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/codeql.yml/badge.svg)](https://github.com/apidly-ltd/apidly-mcp/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/apidly-ltd/apidly-mcp/badge)](https://securityscorecards.dev/viewer/?uri=github.com/apidly-ltd/apidly-mcp)
 ![Node 18+](https://img.shields.io/badge/node-%E2%89%A518-339933?logo=nodedotjs&logoColor=white)
 [![Docs](https://img.shields.io/badge/docs-apidly.com-informational)](https://apidly.com/docs)
 
-> **Status:** pre-1.0. Install from https://apidly.com/docs/open-source-tools or the [GitHub release](https://github.com/apidly-ltd/apidly-mcp/releases/tag/v0.1.50); the API may still change between minor versions, and every change is listed in the [changelog](./CHANGELOG.md).
+> **Status:** pre-1.0. Install from https://apidly.com/docs/open-source-tools or the [GitHub release](https://github.com/apidly-ltd/apidly-mcp/releases/tag/v0.1.50); the API may still change between minor versions, and every change is listed in the [changelog](https://github.com/apidly-ltd/apidly-mcp/blob/main/CHANGELOG.md).
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
-![Apidly: build, deploy and serve AI. CLI, SDKs, MCP server and Terraform provider](./docs/apidly-banner.png)
+![Apidly: build, deploy and serve AI. CLI, SDKs, MCP server and Terraform provider](https://raw.githubusercontent.com/apidly-ltd/apidly-mcp/main/docs/apidly-banner.png)
 
 Model Context Protocol server (stdio) for Apidly. An AI assistant can list plans and templates, price a launch,
 list and show servers, read logs, usage, balance, webhooks, launch requests, storage, invoices and the activity log and list
@@ -21,6 +21,8 @@ cancel their jobs, save SSH keys and make top-up payment links. Node 18+, no dep
 SDK is carried inside the package). Install from the [GitHub release](https://github.com/apidly-ltd/apidly-mcp/releases/tag/v0.1.50) (more at https://apidly.com/docs/open-source-tools).
 
 **Claude Desktop and other MCPB clients:** open `apidly-mcp-0.1.50.mcpb` from the release. It asks for your API key and, if you want, a price cap.
+
+**Gemini CLI:** export `APIDLY_API_KEY`, then run `gemini extensions install https://github.com/apidly-ltd/apidly-mcp` (read-only by default; see `gemini-extension.json`).
 
 **Any other client:** install the downloaded `apidly-mcp-0.1.50.tgz`.
 
@@ -234,15 +236,15 @@ Full guide: https://apidly.com/docs/mcp
 
 ## Examples
 
-The [`examples/`](./examples) folder has client configurations for read-only use and for capped write access. Full documentation: https://apidly.com/docs.
+The [`examples/`](https://github.com/apidly-ltd/apidly-mcp/tree/main/examples) folder has client configurations for read-only use and for capped write access. Full documentation: https://apidly.com/docs.
 
 ## Changelog
 
-See [CHANGELOG.md](./CHANGELOG.md) and https://apidly.com/changelog.
+See [CHANGELOG.md](https://github.com/apidly-ltd/apidly-mcp/blob/main/CHANGELOG.md) and https://apidly.com/changelog.
 
 ## Community
 
-Questions, ideas and things you built belong in [Discussions](https://github.com/apidly-ltd/apidly-mcp/discussions). Reproducible bugs go in [Issues](https://github.com/apidly-ltd/apidly-mcp/issues), and [good first issues](https://github.com/apidly-ltd/apidly-mcp/labels/good%20first%20issue) are a place to start contributing. Vulnerabilities: see [SECURITY.md](./SECURITY.md), not a public thread.
+Questions, ideas and things you built belong in [Discussions](https://github.com/apidly-ltd/apidly-mcp/discussions). Reproducible bugs go in [Issues](https://github.com/apidly-ltd/apidly-mcp/issues), and [good first issues](https://github.com/apidly-ltd/apidly-mcp/labels/good%20first%20issue) are a place to start contributing. Vulnerabilities: see [SECURITY.md](https://github.com/apidly-ltd/apidly-mcp/blob/main/SECURITY.md), not a public thread.
 
 ## Links
 
@@ -253,8 +255,8 @@ Questions, ideas and things you built belong in [Discussions](https://github.com
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md) and [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
-Licensed under the [Apache License 2.0](./LICENSE). Copyright 2026 APIDLY LTD.
+See [CONTRIBUTING.md](https://github.com/apidly-ltd/apidly-mcp/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/apidly-ltd/apidly-mcp/blob/main/SECURITY.md) and [CODE_OF_CONDUCT.md](https://github.com/apidly-ltd/apidly-mcp/blob/main/CODE_OF_CONDUCT.md).
+Licensed under the [Apache License 2.0](https://github.com/apidly-ltd/apidly-mcp/blob/main/LICENSE). Copyright 2026 APIDLY LTD.
 
 <!-- apidly-family -->
 ---

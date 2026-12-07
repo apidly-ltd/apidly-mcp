@@ -9,17 +9,17 @@ import { asErrorData } from "./protocol.js";
 
 /** @typedef {import("./protocol.js").Tool} Tool */
 
-/** Hardware the machine must have (`constraints` of a launch); the same keys and limits as the API, the CLI and the SDKs. */
+/** Hardware the host must have (`constraints` of a launch); the same keys and limits as the API, the CLI and the SDKs. */
 const CONSTRAINTS_SCHEMA = {
   type: "object",
   additionalProperties: false,
   description:
-    "Optional hardware the machine must have; a launch with no matching machine is refused rather than placed elsewhere.",
+    "Optional hardware the host must have; a launch with no matching host is refused rather than placed elsewhere.",
   properties: {
     region: {
       type: "string",
       enum: ["na", "eu", "ap", "other"],
-      description: "Region of the machine.",
+      description: "Region of the host.",
     },
     hosting: {
       type: "string",
@@ -284,7 +284,7 @@ export function endpointPrice(r) {
           }
         : {}),
       note: cache
-        ? "Per worker per hour while it runs, at today's plan price; the model cache is part of it and, like the rest of the disk, is also billed while a worker is stopped. A new worker on another machine starts with an empty cache."
+        ? "Per worker per hour while it runs, at today's plan price; the model cache is part of it and, like the rest of the disk, is also billed while a worker is stopped. A new worker on another host starts with an empty cache."
         : "Per worker per hour while it runs, at today's plan price; the disk part is also billed while a worker is stopped.",
     },
   };
@@ -544,7 +544,7 @@ export function buildTools(client, options = {}) {
 
   /**
    * The highest quote over a saved launch's plan and its fallback plans (a repeated launch copies them, and the API tries
-   * them in order when the first has no machine), so `--max-hourly-usd` holds whichever plan is used.
+   * them in order when the first has no host), so `--max-hourly-usd` holds whichever plan is used.
    * @param {{ planId?: string, templateId?: string, diskGb?: number, pricing?: any, fallbackPlanIds?: unknown }} d
    */
   const quoteRepeat = async (d) => {
@@ -691,26 +691,26 @@ export function buildTools(client, options = {}) {
             "other",
           ],
           description:
-            "Only plans with a machine of this CPU family (the deploy_server constraint of the same name).",
+            "Only plans with a host of this CPU family (the deploy_server constraint of the same name).",
         },
         minDiskBandwidthMBps: {
           type: "integer",
           minimum: 0,
           maximum: 100_000,
           description:
-            "Only plans with a machine that reads its disk at this many MB per second or more.",
+            "Only plans with a host that reads its disk at this many MB per second or more.",
         },
         minPcieBandwidthGBps: {
           type: "number",
           minimum: 0,
           maximum: 1000,
           description:
-            "Only plans with a machine that has this much CPU-to-GPU (PCIe) bandwidth in GB per second or more, compared at 0.1.",
+            "Only plans with a host that has this much CPU-to-GPU (PCIe) bandwidth in GB per second or more, compared at 0.1.",
         },
         staticIp: {
           type: "boolean",
           description:
-            "true: only plans with a machine whose public address stays the same across restarts.",
+            "true: only plans with a host whose public address stays the same across restarts.",
         },
         maxInterruptiblePriceUsd: {
           type: "number",
@@ -738,7 +738,7 @@ export function buildTools(client, options = {}) {
           minimum: 0,
           maximum: 30,
           description:
-            "Only plans with a machine that supports this CUDA major version or newer.",
+            "Only plans with a host that supports this CUDA major version or newer.",
         },
         directPorts: {
           type: "boolean",
@@ -1199,7 +1199,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "list_server_benchmarks",
-      "Benchmarks run on one server (newest first): each figure (FP16/FP32 matrix multiply, ResNet-50, transformer, GPU memory copy) next to our measured median for the same GPU class and as a percentage of it, to tell whether the machine performs normally. Runs are recorded from the CLI (`apidly servers benchmark ID`), which needs SSH; this tool only reads them.",
+      "Benchmarks run on one server (newest first): each figure (FP16/FP32 matrix multiply, ResNet-50, transformer, GPU memory copy) next to our measured median for the same GPU class and as a percentage of it, to tell whether the host performs normally. Runs are recorded from the CLI (`apidly servers benchmark ID`), which needs SSH; this tool only reads them.",
       schema({ serverId: id("Server id.") }, ["serverId"]),
       ({ serverId }) => client.servers.benchmarks(serverId)
     ),
@@ -1294,7 +1294,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "volumes_for_plan",
-      "List the person's free volumes that a server of this plan could mount (a volume stays on one machine, so the plan must be offered there).",
+      "List the person's free volumes that a server of this plan could mount (a volume stays on one host, so the plan must be offered there).",
       schema(
         {
           plan: {
@@ -2178,7 +2178,7 @@ export function buildTools(client, options = {}) {
             },
             constraints: CONSTRAINTS_SCHEMA,
             volumeId: id(
-              "Optional: id of a free volume (list_volumes, volumes_for_plan) to mount on the server. A volume stays on one machine, so the plan must be offered there; the volume has its own charge, not part of the quoted price."
+              "Optional: id of a free volume (list_volumes, volumes_for_plan) to mount on the server. A volume stays on one host, so the plan must be offered there; the volume has its own charge, not part of the quoted price."
             ),
             volumeMountPath: {
               type: "string",
@@ -3181,7 +3181,7 @@ export function formatError(e) {
           : e.code === "constraint_unavailable"
             ? ` This plan cannot meet the hardware requirements${unmet.length ? ` (${unmet.join(", ")})` : ""}. Nothing was created or charged. Drop or lower ${unmet.length ? "one of those requirements" : "a requirement"}, or pick another plan with list_plans.`
             : e.code === "no_capacity"
-              ? " No machine has room right now and nothing was created or charged. Retry later, or pick another plan with list_plans."
+              ? " No host has room right now and nothing was created or charged. Retry later, or pick another plan with list_plans."
               : e.code === "price_changed"
                 ? ` The price went up${newPriceOf(e)} and nothing was created or charged. Tell the person the new price, and only repeat the call with that price as the limit after they agree.`
                 : e.code === "quote_changed"

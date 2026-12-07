@@ -497,8 +497,8 @@ export class Apidly {
       setNote: (id, note, o) =>
         call("servers.tag", { id }, { body: { note }, ...o }),
       /**
-       * Switch "move me automatically" on or off: shortly before the machine's `availableUntil` the server is replaced
-       * on a new machine (same plan, template, variables and SSH keys). Disk contents are NOT moved. 404
+       * Switch "move me automatically" on or off: shortly before the host's `availableUntil` the server is replaced
+       * on a new host (same plan, template, variables and SSH keys). Disk contents are NOT moved. 404
        * `feature_unavailable` while the platform has it off; 409 `auto_extend_unavailable` for a server with a volume or a
        * reserved term.
        * @param {string} id @param {boolean} enabled @param {RequestOptions} [o] @returns {Promise<{ server: import("./types.js").Server }>}
@@ -577,7 +577,7 @@ export class Apidly {
         call("servers.exec", { id }, { body: { command }, ...o }),
       /**
        * Address and password of the browser terminal of a running server that was created with `webTerminal: true`. The page
-       * is served by the machine itself over HTTPS with a self-made certificate (browsers warn). 404 `feature_unavailable` while
+       * is served by the host itself over HTTPS with a self-made certificate (browsers warn). 404 `feature_unavailable` while
        * the platform does not offer it; 404 `terminal_not_enabled` for a server created without it. `reachable: false` means
        * it did not answer a check just now (still starting, or it could not start: the server itself is unaffected).
        * @param {string} id @param {RequestOptions} [o]
@@ -700,7 +700,7 @@ export class Apidly {
           { body: body ?? {}, ...withKey(o) }
         ),
       /**
-       * Never place your organization's servers on this server's machine again (later launches, clones, endpoint
+       * Never place your organization's servers on this server's host again (later launches, clones, endpoint
        * workers and group servers take the next offer). The server itself is untouched. 201 with the new entry, 200
        * with the existing one (`created: false`); 409 `volume_on_machine` while one of your volumes lives there.
        * @param {string} id @param {{ reason?: string }} [body] @param {RequestOptions} [o]
@@ -708,9 +708,9 @@ export class Apidly {
        */
       avoidMachine: (id, body, o) =>
         call("servers.avoidMachine", { id }, { body: body ?? {}, ...o }),
-      /** Machines your organization avoids, oldest first (each named by the server it was marked from). @param {RequestOptions} [o] @returns {Promise<{ avoided: { id: string, serverId: string | null, serverLabel: string | null, reason: string | null, createdAt: string }[], max: number }>} */
+      /** Hosts your organization avoids, oldest first (each named by the server it was marked from). @param {RequestOptions} [o] @returns {Promise<{ avoided: { id: string, serverId: string | null, serverLabel: string | null, reason: string | null, createdAt: string }[], max: number }>} */
       listAvoidedMachines: (o) => call("servers.listAvoidedMachines", {}, o),
-      /** Stop avoiding a machine (`entryId` from `listAvoidedMachines`). @param {string} entryId @param {RequestOptions} [o] @returns {Promise<{ deleted: boolean, avoided: { id: string, serverId: string | null, serverLabel: string | null, reason: string | null, createdAt: string } }>} */
+      /** Stop avoiding a host (`entryId` from `listAvoidedMachines`). @param {string} entryId @param {RequestOptions} [o] @returns {Promise<{ deleted: boolean, avoided: { id: string, serverId: string | null, serverLabel: string | null, reason: string | null, createdAt: string } }>} */
       unavoidMachine: (entryId, o) =>
         call("servers.unavoidMachine", { id: entryId }, o),
       /**
@@ -806,7 +806,7 @@ export class Apidly {
        * the disk and the variables (`fromModel` in the answer). `dryRun: true` answers the choice and its hourly price without creating
        * anything. A gated model needs `hfTokenSecret`, the name of a stored secret holding a Hub access token.
        * `modelCache` (`{ enabled: true, sizeGb: 10 to 1000 }` or `{ enabled: false }`) adds `sizeGb` to each worker's disk (billed
-       * at the plan's disk price) so a worker that starts again on its own machine finds the weights it downloaded; it is refused
+       * at the plan's disk price) so a worker that starts again on its own host finds the weights it downloaded; it is refused
        * with 404 `feature_unavailable` while the model cache is switched off for the account. Unless `dryRun`, a random
        * Idempotency-Key is sent unless you pass one.
        * @param {string} model a Hub id (`Qwen/Qwen2.5-7B-Instruct`), a model page address or slug
@@ -1129,7 +1129,7 @@ export class Apidly {
       /** Regions and prices for a volume of this size (by region only; a volume is created with `optionsForPlan`). @param {number} sizeGb @param {RequestOptions} [o] @returns {Promise<{ sizeGb: number, regions: { region: string, hourlyMicros: string, hourlyUsd: string, monthlyMicros: string, monthlyUsd: string, maxSizeGb: number }[] }>} */
       options: (sizeGb, o) =>
         call("volumes.options", {}, { query: { sizeGb }, ...o }),
-      /** The price of a volume for a GPU plan, on a machine that has the plan now (`option`; `offer` is its deprecated name, same object); pass its `hourlyMicros` to `create`. @param {string} planId @param {number} sizeGb @param {RequestOptions} [o] @returns {Promise<{ sizeGb: number, option: { planId: string, region: string, hourlyMicros: string, hourlyUsd: string, monthlyMicros: string, monthlyUsd: string, perGbMonthMicros: string, perGbMonthUsd: string, maxSizeGb: number }, offer: Record<string, any> }>} */
+      /** The price of a volume for a GPU plan, on a host that has the plan now (`option`; `offer` is its deprecated name, same object); pass its `hourlyMicros` to `create`. @param {string} planId @param {number} sizeGb @param {RequestOptions} [o] @returns {Promise<{ sizeGb: number, option: { planId: string, region: string, hourlyMicros: string, hourlyUsd: string, monthlyMicros: string, monthlyUsd: string, perGbMonthMicros: string, perGbMonthUsd: string, maxSizeGb: number }, offer: Record<string, any> }>} */
       optionsForPlan: (planId, sizeGb, o) =>
         call("volumes.options", {}, { query: { sizeGb, planId }, ...o }),
       /** @deprecated Use `options` (same call, new path). @param {number} sizeGb @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
@@ -1138,7 +1138,7 @@ export class Apidly {
       /** @deprecated Use `optionsForPlan` (same call, new path). @param {string} planId @param {number} sizeGb @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
       offersForPlan: (planId, sizeGb, o) =>
         call("volumes.options", {}, { query: { sizeGb, planId }, ...o }),
-      /** Needs scope `full`. Created on a machine that offers `planId`; servers with it run there. Billed per second while it exists. A random Idempotency-Key is sent unless you pass one. @param {{ name: string, sizeGb: number, planId: string, shownHourlyMicros: string }} body @param {RequestOptions} [o] @returns {Promise<{ volume: Record<string, any> }>} */
+      /** Needs scope `full`. Created on a host that offers `planId`; servers with it run there. Billed per second while it exists. A random Idempotency-Key is sent unless you pass one. @param {{ name: string, sizeGb: number, planId: string, shownHourlyMicros: string }} body @param {RequestOptions} [o] @returns {Promise<{ volume: Record<string, any> }>} */
       create: (body, o) => call("volumes.create", {}, { body, ...withKey(o) }),
       /** Whether a server with this volume can start now: `available_now` (with `plans`), `busy`, `no_fit`, `in_use` (a server or an import uses it), `legacy`, `unknown`. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ availability: { volumeId: string, state: string, plans: { id: string, slug: string, name: string, gpuModel: string, gpuCount: number, hourlyPriceMicros: string, hourlyPriceUsd: string }[], checkedAt: string } }>} */
       availability: (id, o) => call("volumes.availability", { id }, o),
@@ -1156,7 +1156,7 @@ export class Apidly {
       /** Price of filling this volume (404 `feature_unavailable` while volume import is off). Nothing is launched. `source` is `{ type: "url", url, fileName?, sha256? }`, `{ type: "huggingface", repo, repoType?, revision?, prefix?, tokenSecret? }`, `{ type: "hf_connection", connectionId }` (a Hugging Face connection) or `{ type: "bucket", connectionId, path }`. @param {string} id @param {{ source: Record<string, any>, folder?: string, expectedSizeGb?: number, maxMinutes?: number }} body @param {RequestOptions} [o] @returns {Promise<{ quote: Record<string, any> }>} */
       importQuote: (id, body, o) =>
         call("volumes.importQuote", { id }, { body, ...o }),
-      /** Needs scope `full` and `storage.manage`. Starts the import: the same body as `importQuote` plus `shownMaxChargeMicros` from the quote. An import machine on the volume's machine downloads and is destroyed; follow it with `transfers.get` (kind `import`). A random Idempotency-Key is sent unless you pass one. @param {string} id @param {{ source: Record<string, any>, folder?: string, expectedSizeGb?: number, maxMinutes?: number, shownMaxChargeMicros: string }} body @param {RequestOptions} [o] @returns {Promise<{ transfer: Record<string, any>, quote: Record<string, any> }>} */
+      /** Needs scope `full` and `storage.manage`. Starts the import: the same body as `importQuote` plus `shownMaxChargeMicros` from the quote. An import host on the volume's host downloads and is destroyed; follow it with `transfers.get` (kind `import`). A random Idempotency-Key is sent unless you pass one. @param {string} id @param {{ source: Record<string, any>, folder?: string, expectedSizeGb?: number, maxMinutes?: number, shownMaxChargeMicros: string }} body @param {RequestOptions} [o] @returns {Promise<{ transfer: Record<string, any>, quote: Record<string, any> }>} */
       import: (id, body, o) =>
         call("volumes.import", { id }, { body, ...withKey(o) }),
     };
