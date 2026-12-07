@@ -11,6 +11,8 @@
 
 Part of [Apidly](https://apidly.com), the AI developer platform from APIDLY LTD: GPU servers and serverless inference, billed per second with no subscription.
 
+![Apidly: build, deploy and serve AI. CLI, SDKs, MCP server and Terraform provider](./docs/apidly-banner.png)
+
 Model Context Protocol server (stdio) for Apidly. An AI assistant can list plans and templates, price a launch,
 list and show servers, read logs, usage, balance, webhooks, launch requests, storage, invoices and the activity log and list
 endpoints. With `--allow-writes` it can also launch, start, stop, restart and destroy servers, name them, set auto-stop
