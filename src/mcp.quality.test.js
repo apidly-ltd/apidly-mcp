@@ -102,6 +102,23 @@ describe("tool errors", () => {
       expect(text, code).toContain(`HTTP ${status}, ${code}`);
       expect(text, code).toMatch(next);
     }
+    // Every limit and balance refusal says which limit, not to retry, and links the docs.
+    for (const [status, code, which] of [
+      [403, "key_limit_reached", /this key reached/],
+      [403, "member_limit_reached", /team member/],
+      [403, "budget_reached", /monthly budget is used up/],
+      [403, "hard_limit_reached", /spending limit the person set/],
+      [402, "insufficient_balance", /wallet/],
+    ]) {
+      const text = formatError(apiError(status, code));
+      expect(text, code).toMatch(which);
+      expect(text, code).toContain("Do not retry");
+      expect(text, code).toContain(
+        "/docs/agent-errors-and-retries#stop-and-ask-a-person"
+      );
+      expect(text, code).not.toContain("read-only");
+    }
+    expect(formatError(apiError(403, "forbidden"))).not.toContain("Docs:");
     // A key at its limit is not a read-only key.
     expect(formatError(apiError(403, "key_limit_reached"))).not.toContain(
       "read-only"

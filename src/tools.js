@@ -406,6 +406,145 @@ export function buildTools(client, options = {}) {
     }
   };
 
+  /**
+   * One read of every spending limit in reach of this key, from public routes only: GET /me (key, scope, balance and, while spending limits are on, the key's and its member's own limit and use),
+   * GET /api-keys (the key's own monthly limit and usage; needs a full key with api_keys.manage) and GET /budget/status
+   * (needs billing.view). A part the key may not read is `known: false` with the reason, never shown as no limit.
+   */
+  const spendStatus = async () => {
+    /** @param {unknown} e */
+    const why = (e) => {
+      const err = /** @type {any} */ (e);
+      if (err?.status === 403) {
+        return "this key may not read it";
+      }
+      if (err?.code === "feature_unavailable") {
+        return "switched off on the platform";
+      }
+      throw e;
+    };
+    /** @param {unknown} limit @param {unknown} used */
+    const room = (limit, used) => {
+      const u = big(used);
+      if (limit === null || limit === undefined) {
+        return {
+          known: true,
+          limitUsd: null,
+          usedUsd: usdOf(u),
+          leftUsd: null,
+        };
+      }
+      const l = big(limit);
+      return {
+        known: true,
+        limitUsd: usdOf(l),
+        usedUsd: usdOf(u),
+        leftUsd: usdOf(l > u ? l - u : 0n),
+        reached: u >= l,
+      };
+    };
+    const session = {
+      maxHourlyUsd: cap ?? null,
+      writesAllowed: !writesOff,
+    };
+    const me = /** @type {any} */ (await client.me());
+    if (me?.key?.kind === "server") {
+      return {
+        key: { kind: "server", prefix: me.key.prefix, server: me.server },
+        note: "A per-server token reads only its own server: it launches nothing, so no spending limit applies to it.",
+        session,
+      };
+    }
+    const k = me?.key ?? {};
+    const perms = Array.isArray(k.permissions) ? k.permissions : [];
+    /** @type {Record<string, any>} */
+    let keyLimit = {
+      known: false,
+      reason:
+        "the API did not report this key's limit (spending limits may be off); a key with scope full and api_keys.manage can read it, and the console shows it under API keys",
+    };
+    /** @type {Record<string, any> | null} */
+    let memberLimit = null;
+    if ("monthlyLimitMicros" in k) {
+      // GET /me answers with the calling key's own limit and that of its member while spending limits are on.
+      keyLimit = room(k.monthlyLimitMicros, k.monthToDateMicros);
+      if (me?.member) {
+        memberLimit = room(
+          me.member.monthlyLimitMicros,
+          me.member.monthToDateMicros
+        );
+      }
+    } else if (k.scope === "full" && perms.includes("api_keys.manage")) {
+      try {
+        const list = /** @type {any} */ (await client.apiKeys.list());
+        const mine = (list?.keys ?? []).find(
+          (/** @type {any} */ x) => x.id === k.id
+        );
+        if (!mine) {
+          keyLimit = {
+            known: false,
+            reason: "this key is not in the key list",
+          };
+        } else if ("monthlyLimitMicros" in mine) {
+          keyLimit = room(mine.monthlyLimitMicros, mine.monthToDateMicros);
+        } else {
+          keyLimit = {
+            known: true,
+            limitUsd: null,
+            note: "spending limits per key are not offered right now",
+          };
+        }
+      } catch (e) {
+        keyLimit = { known: false, reason: why(e) };
+      }
+    }
+    /** @type {Record<string, any>} */
+    let budget;
+    try {
+      const s = /** @type {any} */ (await client.budget.status())?.status ?? {};
+      budget = {
+        ...room(s.budgetMicros, s.spentMicros),
+        month: s.month ?? null,
+        level: s.level ?? null,
+        percent: s.percent ?? null,
+        stopsServersAtBudget: Boolean(s.hardStop),
+      };
+    } catch (e) {
+      budget = { known: false, reason: why(e) };
+    }
+    const b = me?.balance ?? {};
+    return {
+      key: {
+        id: k.id ?? null,
+        name: k.name ?? null,
+        prefix: k.prefix ?? null,
+        scope: k.scope ?? null,
+        permissions: perms,
+        expiresAt: k.expiresAt ?? null,
+        monthlyLimit: keyLimit,
+      },
+      member: {
+        monthlyLimit: memberLimit ?? {
+          known: false,
+          reason:
+            "the API did not report the member's limit (spending limits may be off)",
+        },
+      },
+      organization: {
+        balanceUsd:
+          b.balanceMicros === undefined ? null : usdOf(big(b.balanceMicros)),
+        monthToDateUsd:
+          b.monthToDateMicros === undefined
+            ? null
+            : usdOf(big(b.monthToDateMicros)),
+        runwayHours: b.runwayHours ?? null,
+        monthlyBudget: budget,
+      },
+      session,
+      note: `Limits are checked about every minute; once a limit is reached, new launches are refused.${cap === undefined ? "" : ` This MCP server refuses any launch above $${cap}/h.`}`,
+    };
+  };
+
   /** A plan by id or slug from the live list (the API has no single-plan read). @param {string} planId */
   const findPlan = async (planId) => {
     for await (const p of client.plans.iter({ limit: 100 })) {
@@ -1253,6 +1392,12 @@ export function buildTools(client, options = {}) {
       schema({}),
       () => client.budget.status(),
       { trusted: true }
+    ),
+    tool(
+      "get_spend_status",
+      "Read the room left to spend before launching anything: this key's scope and permissions, its monthly spending limit and what it has used this month, the same for the member the key acts as, the organization's monthly budget and this month's spend, the wallet balance, and this MCP server's own --max-hourly-usd cap. Each limit comes with the amount left (null when there is no limit). An agent cannot raise any of them. A part this key may not read is reported as unknown with the reason, not as unlimited. Limits are checked about every minute; once a limit is reached, new launches are refused.",
+      schema({}),
+      () => spendStatus()
     ),
     tool(
       "get_server_cost",
@@ -3118,6 +3263,23 @@ function perHour(a) {
     : "price not shown";
 }
 
+/** Codes of a launch refused by a limit or the balance: a person changes them, outside the agent and the key. */
+const LIMIT_CODES = new Set([
+  "key_limit_reached",
+  "member_limit_reached",
+  "budget_reached",
+  "hard_limit_reached",
+  "insufficient_balance",
+  "owner_debt_elsewhere",
+]);
+
+/** The docs link added to a limit or balance refusal; empty for any other code. @param {unknown} code */
+function limitHelp(code) {
+  return typeof code === "string" && LIMIT_CODES.has(code)
+    ? " Docs: https://apidly.com/docs/agent-errors-and-retries#stop-and-ask-a-person"
+    : "";
+}
+
 /**
  * Turns an error into text for the model. Never includes the API key. An API error's own text (its message and field
  * messages, which can quote names people chose) goes in an `<untrusted-data>` block; the status, code, request id,
@@ -3157,12 +3319,16 @@ export function formatError(e) {
     const why =
       e.code === "key_limit_reached"
         ? "this key reached its monthly spending limit (servers, endpoints and volumes all count). Do not retry: ask the person to raise the key's limit in the console under API keys, or to use another key."
-        : e.code === "member_limit_reached"
-          ? "the team member behind this key reached their monthly spending limit (servers, reserved terms, sub-accounts, endpoints and volumes all count). Servers already running keep running. Do not retry: ask the person to have an owner or admin raise the member's limit on the Team page in the console, or to use another key."
-          : e.code === "org_suspended"
-            ? "this organization is suspended. Do not retry: ask the person to contact support."
-            : "this key may not do that; a read-only key cannot change anything.";
-    return `HTTP 403${code}: ${why}\n${said}`;
+        : e.code === "budget_reached"
+          ? "the organization's monthly budget is used up. It is set outside the agent and the key. Do not retry: ask the person to raise or remove the budget in the console under Settings."
+          : e.code === "hard_limit_reached"
+            ? "a spending limit the person set would be exceeded by this launch, so it was refused. It is set outside the agent and the key. Do not retry: ask the person to raise the limit in the console, or to stop or delete something they no longer need."
+            : e.code === "member_limit_reached"
+              ? "the team member behind this key reached their monthly spending limit (servers, reserved terms, sub-accounts, endpoints and volumes all count). Servers already running keep running. Do not retry: ask the person to have an owner or admin raise the member's limit on the Team page in the console, or to use another key."
+              : e.code === "org_suspended"
+                ? "this organization is suspended. Do not retry: ask the person to contact support."
+                : "this key may not do that; a read-only key cannot change anything.";
+    return `HTTP 403${code}: ${why}${limitHelp(e.code)}\n${said}`;
   }
   // Names of the requirements a plan cannot meet (`unmet`): plain keys only, so it is safe outside the untrusted block.
   const unmet = Array.isArray(e.details?.unmet)
@@ -3216,5 +3382,5 @@ export function formatError(e) {
     transient && !next && !wait
       ? " This looks temporary: retrying the same call after a short pause is safe for a read; for a change, check first that it did not already happen."
       : "";
-  return `HTTP ${status}${code}${e.requestId ? `, request ${e.requestId}` : ""}.${fields ? " Invalid fields are listed below." : ""}${alternatives ? ` Try instead:${alternatives}` : ""}${wait}${next}${retry}\n${said}`;
+  return `HTTP ${status}${code}${e.requestId ? `, request ${e.requestId}` : ""}.${status === 403 ? "" : limitHelp(e.code)}${fields ? " Invalid fields are listed below." : ""}${alternatives ? ` Try instead:${alternatives}` : ""}${wait}${next}${retry}\n${said}`;
 }

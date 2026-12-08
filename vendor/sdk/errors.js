@@ -7,6 +7,45 @@ export class ApidlyError extends Error {
   }
 }
 
+/** Where the limit and balance refusals are explained (the section on answers that need a person). */
+export const LIMIT_DOCS_URL =
+  "https://apidly.com/docs/agent-errors-and-retries#stop-and-ask-a-person";
+
+/**
+ * Codes of a launch refused because a limit or the balance was reached. Each is set outside the agent and the key, by a
+ * person, so a retry never helps (the SDK does not retry them: only 429 and 5xx are retried). Value = which limit.
+ * @type {Readonly<Record<string, "key" | "member" | "budget" | "spending" | "balance">>}
+ */
+export const LIMIT_ERROR_CODES = Object.freeze({
+  key_limit_reached: "key",
+  member_limit_reached: "member",
+  budget_reached: "budget",
+  hard_limit_reached: "spending",
+  insufficient_balance: "balance",
+  owner_debt_elsewhere: "balance",
+});
+
+const LIMIT_WHICH = {
+  key: "This key's monthly spending limit is used up.",
+  member: "The team member's monthly spending limit is used up.",
+  budget: "The organization's monthly budget is used up.",
+  spending: "A spending limit you set would be exceeded.",
+  balance: "The balance does not cover this.",
+};
+
+/**
+ * True when `err` is an API answer that refused a launch because of a limit or the balance. Branch on it to stop and
+ * report instead of retrying.
+ * @param {unknown} err @returns {boolean}
+ */
+export function isLimitError(err) {
+  return (
+    err instanceof ApiError &&
+    typeof err.code === "string" &&
+    Object.hasOwn(LIMIT_ERROR_CODES, err.code)
+  );
+}
+
 /** The request never produced an HTTP answer (network down, timeout, DNS). */
 export class ConnectionError extends ApidlyError {}
 
@@ -31,6 +70,16 @@ export class ApiError extends ApidlyError {
     /** Every other member of the error object, for example `unmet` (the requirements a plan cannot meet) on 409 `constraint_unavailable`; else `null`. */
     this.details = p.details ?? null;
     this.body = p.body ?? null;
+  }
+
+  /** True for a launch refused by a limit or the balance (`key_limit_reached`, `member_limit_reached`, `budget_reached`, `hard_limit_reached`, `insufficient_balance`, `owner_debt_elsewhere`). A person changes these outside the agent; never retry. */
+  get isLimit() {
+    return isLimitError(this);
+  }
+
+  /** Which limit was reached: `"key"`, `"member"`, `"budget"`, `"spending"` or `"balance"`; `null` for any other error. @returns {"key" | "member" | "budget" | "spending" | "balance" | null} */
+  get limitKind() {
+    return isLimitError(this) ? (LIMIT_ERROR_CODES[this.code] ?? null) : null;
   }
 }
 /** 400, and 422 `idempotency_key_reused`. */
@@ -183,16 +232,28 @@ export function fallbackMessage(status, statusText) {
 export function errorFromResponse(status, body, headers, statusText) {
   const retry = retryAfterSeconds(headers.get("retry-after"));
   const Cls = classFor(status);
+  const code = currentCode(body?.error?.code ?? `http_${status}`);
+  const kind = Object.hasOwn(LIMIT_ERROR_CODES, code)
+    ? LIMIT_ERROR_CODES[code]
+    : null;
+  const said = body?.error?.message ?? fallbackMessage(status, statusText);
   return new Cls({
     status,
-    code: currentCode(body?.error?.code ?? `http_${status}`),
+    code,
     // A proxy or an old server can answer without our envelope: still one sentence that says what to do.
-    message: body?.error?.message ?? fallbackMessage(status, statusText),
+    // A limit refusal adds which limit, who changes it and that a retry cannot help.
+    message: kind
+      ? `${said}${/[.!?]$/.test(said) ? "" : "."} ${LIMIT_WHICH[kind]} It is set outside the agent and the key: a person changes it in the console. Do not retry. See ${LIMIT_DOCS_URL}`
+      : said,
     requestId: headers.get("x-request-id") ?? body?.error?.requestId ?? null,
     retryAfter: retry,
     fields: Array.isArray(body?.error?.fields) ? body.error.fields : null,
     docsUrl:
-      typeof body?.error?.docsUrl === "string" ? body.error.docsUrl : null,
+      typeof body?.error?.docsUrl === "string"
+        ? body.error.docsUrl
+        : kind
+          ? LIMIT_DOCS_URL
+          : null,
     alternatives: Array.isArray(body?.error?.alternatives)
       ? body.error.alternatives
       : null,

@@ -36,7 +36,7 @@ APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 
 These links add a read-only Apidly server to your assistant. It starts from apidly.com with `npx` (Node 18 or newer, no separate install). Your client shows the entry for you to confirm first; afterwards replace `paste-your-key-here` with your API key (create one in the console under API keys).
 
-- [Cursor](https://cursor.com/en/install-mcp?name=apidly&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tYWxsb3ctcmVtb3RlPXJvb3QiLCJodHRwczovL2FwaWRseS5jb20vZG93bmxvYWRzL2FwaWRseS1tY3AudGd6IiwiLS1yZWFkLW9ubHkiXSwiZW52Ijp7IkFQSURMWV9BUElfS0VZIjoicGFzdGUteW91ci1rZXktaGVyZSJ9fQ%3D%3D)
+- [Cursor](https://cursor.com/install-mcp?name=apidly&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi0tYWxsb3ctcmVtb3RlPXJvb3QiLCJodHRwczovL2FwaWRseS5jb20vZG93bmxvYWRzL2FwaWRseS1tY3AudGd6IiwiLS1yZWFkLW9ubHkiXSwiZW52Ijp7IkFQSURMWV9BUElfS0VZIjoicGFzdGUteW91ci1rZXktaGVyZSJ9fQ%3D%3D)
 - [VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522apidly%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522--allow-remote%253Droot%2522%252C%2522https%253A%252F%252Fapidly.com%252Fdownloads%252Fapidly-mcp.tgz%2522%252C%2522--read-only%2522%255D%252C%2522env%2522%253A%257B%2522APIDLY_API_KEY%2522%253A%2522paste-your-key-here%2522%257D%257D)
 - [VS Code Insiders](https://vscode.dev/redirect?url=vscode-insiders%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522apidly%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522--allow-remote%253Droot%2522%252C%2522https%253A%252F%252Fapidly.com%252Fdownloads%252Fapidly-mcp.tgz%2522%252C%2522--read-only%2522%255D%252C%2522env%2522%253A%257B%2522APIDLY_API_KEY%2522%253A%2522paste-your-key-here%2522%257D%257D)
 
@@ -92,6 +92,13 @@ Safety rules, all enforced by the server itself:
   without `--allow-writes` and spend nothing.
   `launch_server` also takes `volumeId` (with `volumeMountPath`) to mount a free volume and `variableSetIds` (up to 5) to
   attach saved variable sets, like `apidly deploy` with `--volume`, `--mount` and `--var-set`.
+- **Room left, read first.** `get_spend_status` (read-only, offered without `--allow-writes`) answers in one call what
+  the assistant may still spend: the key's scope and permissions, its monthly spending limit with the amount used and
+  left, the same for the member the key acts as, the organization's monthly budget with this month's spend and what is
+  left, the wallet balance, and the session's `--max-hourly-usd`. Any key reads its own limits (from `GET /me`); the
+  budget needs `billing.view`. A part the key may not read is reported as unknown, never as unlimited. The assistant
+  can read these limits but cannot raise them. Limits are checked about every minute; once a limit is reached, new
+  launches are refused.
 - **Ask first.** Anything that spends money, stops or deletes needs `confirm: true`; the tool descriptions tell the
   assistant to ask you before setting it. Destroying a server also needs its exact name.
 - **The assistant never pays.** `create_topup_link` only returns a payment link. You open it in your browser and pay

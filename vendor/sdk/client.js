@@ -253,7 +253,13 @@ export class Apidly {
       ) =>
         iterate((p) => call(name, { id }, { query: p, ...o }), key, params);
 
-    /** The organization, the key in use and the wallet. @param {RequestOptions} [o] @returns {Promise<{ org: any, key: any, balance: import("./types.js").Balance }>} */
+    /**
+     * The organization, the key in use and the wallet. While spending limits are available, `key.monthlyLimitMicros`
+     * (null when none) and `key.monthToDateMicros` are the calling key's own limit and usage, and `member` those of the
+     * member the key acts as.
+     * @param {RequestOptions} [o]
+     * @returns {Promise<{ org: any, key: Record<string, any> & { monthlyLimitMicros?: string | null, monthlyLimitUsd?: string | null, monthToDateMicros?: string, monthToDateUsd?: string }, member?: { monthlyLimitMicros: string | null, monthlyLimitUsd: string | null, monthToDateMicros: string, monthToDateUsd: string }, balance: import("./types.js").Balance }>}
+     */
     this.me = (o) => call("me", {}, o);
     /** The OpenAPI document (no key needed). @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
     this.openapi = (o) => call("openapi", {}, o);

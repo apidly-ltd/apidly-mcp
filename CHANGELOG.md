@@ -5,6 +5,10 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+- New read-only tool `get_spend_status`: the key's scope and limits, the member's limit, the organization's monthly budget, the wallet balance and the session's `--max-hourly-usd`, in one call. A part the key may not read is reported as unknown, never as unlimited.
+- Limit refusals explain which limit was reached.
+- Wording: host instead of machine.
+
 ## [0.1.50] - 2026-12-04
 
 ### Changed
