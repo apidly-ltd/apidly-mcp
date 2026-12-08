@@ -276,9 +276,9 @@ export class Apidly {
     /**
      * The template and plan the console's Quick start would choose for a goal (`chat`, `images`, `train`, `notebook`,
      * `transcribe`, `api`, `server`), with the price per running hour, what the disk costs while stopped and, with
-     * `hours`, the running cost for that long. Read only: nothing is launched. Without a goal (`undefined`) the answer is the
+     * `hours`, the running cost for that long. Read only: nothing is launched. Without a goal the answer is the
      * goal menu: `status: "choose_goal"` and `goalOptions`, each goal with its title and all-in price per running hour.
-     * @param {string | undefined} goal @param {{ maxHourlyUsd?: string, hours?: number }} [q] @param {RequestOptions} [o]
+     * @param {string} [goal] @param {{ maxHourlyUsd?: string, hours?: number }} [q] @param {RequestOptions} [o]
      * @returns {Promise<{ goal: string | null, goals: string[], goalOptions?: { id: string, title: string, description: string, status: "ok" | "no_capacity" | "no_template", template: { slug: string, name: string } | null, fromHourlyMicros: string | null, fromHourlyUsd: string | null }[], status: "ok" | "no_capacity" | "no_template" | "choose_goal", template: { id: string, slug: string, name: string, launchMode: string, use: "page" | "api" | "ssh" } | null, plan: import("./types.js").Plan | null, diskGb: number | null, reason: { code: string } | null, budget: "within" | "over" | null, hourlyMicros: string | null, hourlyUsd: string | null, stoppedHourlyMicros: string | null, stoppedHourlyUsd: string | null, hours: number | null, totalMicros: string | null, totalUsd: string | null, faster: { plan: import("./types.js").Plan, hourlyMicros: string, hourlyUsd: string } | null }>}
      */
     this.quickstart = (goal, q, o) =>
