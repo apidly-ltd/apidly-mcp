@@ -907,6 +907,28 @@ describe("write tools (opt-in)", () => {
     expect(f.calls.every((c) => c.method === "GET")).toBe(true);
   });
 
+  it("launch_server tells an agent a first server is being reviewed, with the docs link", async () => {
+    const { call } = await setup({
+      ...catalogue,
+      "POST /api/v1/servers": [
+        202,
+        { deployment: { id: "d1", status: "pending_approval" }, server: null },
+      ],
+    });
+    const res = await call("launch_server", {
+      planId: "p1",
+      templateId: "t1",
+      maxHourlyUsd: 1,
+      confirm: true,
+    });
+    expect(res.result.isError).toBeUndefined();
+    const out = data(res);
+    expect(out.review.message).toContain("up to one business day");
+    expect(out.review.docs).toBe(
+      "https://apidly.com/docs/why-was-my-request-reviewed"
+    );
+  });
+
   it("launch_server needs confirm=true and refuses a price above maxHourlyUsd", async () => {
     const { call, f } = await setup({
       ...catalogue,
