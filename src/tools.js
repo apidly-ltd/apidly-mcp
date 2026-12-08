@@ -1074,7 +1074,9 @@ export function buildTools(client, options = {}) {
             maxHourlyUsd
           );
         }
-        return writer.servers.create({ ...body, ...price }, o);
+        return withReview(
+          await writer.servers.create({ ...body, ...price }, o)
+        );
       },
       { write: true, confirm: true, keyed: true }
     ),
@@ -2410,7 +2412,7 @@ export function buildTools(client, options = {}) {
             },
             o
           );
-          return { quote: q, ...res, idempotencyKey: key };
+          return { quote: q, ...withReview(res), idempotencyKey: key };
         },
         { write: true, confirm: true, keyed: true }
       ),
@@ -3261,6 +3263,24 @@ function perHour(a) {
   return Number.isFinite(usd)
     ? `$${usd.toFixed(4).replace(/0{1,2}$/, "")}/h`
     : "price not shown";
+}
+
+/** What a launch request that waits for review means, in the API's words (`review` of the 202 answer). */
+export const REVIEW_NOTICE = {
+  message:
+    "This request is being reviewed before the server starts. This usually takes up to one business day; we email you when it is decided. Nothing is charged until the server runs. Meanwhile you can set spending limits, read the docs or prepare a launch file.",
+  docs: "https://apidly.com/docs/why-was-my-request-reviewed",
+};
+
+/**
+ * A launch answer that waits for review keeps the API's `review`, or gets the same words from an API that sends none.
+ * @param {any} res
+ */
+export function withReview(res) {
+  if (res?.deployment?.status !== "pending_approval" || res.review) {
+    return res;
+  }
+  return { ...res, review: REVIEW_NOTICE };
 }
 
 /** Codes of a launch refused by a limit or the balance: a person changes them, outside the agent and the key. */

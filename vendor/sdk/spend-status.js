@@ -114,13 +114,17 @@ export async function getSpendStatus(client, options) {
   let monthlyBudget;
   try {
     const s = (await client.budget.status(options))?.status ?? {};
-    monthlyBudget = {
-      ...spendLimit(s.budgetMicros, s.spentMicros),
-      month: s.month ?? null,
-      level: s.level ?? null,
-      percent: s.percent ?? null,
-      stopsServersAtBudget: Boolean(s.hardStop),
-    };
+    // Only an explicit null is "no budget"; a field the answer left out is not known, never "unlimited".
+    monthlyBudget =
+      "budgetMicros" in s
+        ? {
+            ...spendLimit(s.budgetMicros, s.spentMicros),
+            month: s.month ?? null,
+            level: s.level ?? null,
+            percent: s.percent ?? null,
+            stopsServersAtBudget: Boolean(s.hardStop),
+          }
+        : { known: false, reason: "the API did not report the budget" };
   } catch (e) {
     const err = /** @type {any} */ (e);
     if (err?.status === 403) {

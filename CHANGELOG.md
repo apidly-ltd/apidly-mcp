@@ -11,6 +11,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 - Limit refusals explain which limit was reached.
 - Wording: host instead of machine.
 - Bundled SDK rebuilt (`quickstart` JSDoc).
+- A launch that waits for review now carries a `review` message (up to one business day, nothing charged until it runs) and a docs link. Bundled SDK rebuilt: a missing budget field is reported as unknown, never as unlimited.
 
 ## [0.1.50] - 2026-12-04
 
