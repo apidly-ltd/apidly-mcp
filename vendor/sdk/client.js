@@ -7,6 +7,7 @@ import {
 } from "./errors.js";
 import { OPERATIONS } from "./operations.js";
 import { dryRunBody } from "./shown-price.js";
+import { getSpendStatus } from "./spend-status.js";
 
 /** The value and, when it is percent-encoded text, its decoded form (a server decodes it once). */
 function forms(/** @type {string} */ s) {
@@ -261,6 +262,15 @@ export class Apidly {
      * @returns {Promise<{ org: any, key: Record<string, any> & { monthlyLimitMicros?: string | null, monthlyLimitUsd?: string | null, monthToDateMicros?: string, monthToDateUsd?: string }, member?: { monthlyLimitMicros: string | null, monthlyLimitUsd: string | null, monthToDateMicros: string, monthToDateUsd: string }, balance: import("./types.js").Balance }>}
      */
     this.me = (o) => call("me", {}, o);
+    /**
+     * The room this key has left to spend, in one call: its own monthly limit and use, its member's, the organization's
+     * monthly budget and the wallet balance, in the shape of the MCP tool `get_spend_status`. Every amount is a number
+     * (`...Usd`) and the API's string (`...Micros`); `leftUsd` is null when there is no limit; a part the key may not
+     * read is `{ known: false, reason }`. Read only; an agent cannot raise any limit.
+     * @param {RequestOptions} [o]
+     * @returns {Promise<import("./spend-status.js").SpendStatus>}
+     */
+    this.getSpendStatus = (o) => getSpendStatus(this, o);
     /** The OpenAPI document (no key needed). @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
     this.openapi = (o) => call("openapi", {}, o);
     /**

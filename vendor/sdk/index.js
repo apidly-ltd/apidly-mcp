@@ -19,6 +19,7 @@ export {
 } from "./errors.js";
 export { OPERATIONS } from "./operations.js";
 export { shownPrice } from "./shown-price.js";
+export { getSpendStatus, spendLimit } from "./spend-status.js";
 export * from "./types.js";
 export {
   verifyStandardWebhook,
