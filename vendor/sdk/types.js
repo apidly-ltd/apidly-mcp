@@ -108,7 +108,7 @@
  * @property {string | null} [regionCode] ISO 3166-1 alpha-2 country code of `region`
  * @property {Continent | null} [continent] continent of `regionCode`
  * @property {"ssh" | "jupyter" | "app"} launchMode
- * @property {"container" | "vm"} [kind] `vm`: a full virtual machine (a whole-OS image reached by SSH only: no portal, notebook or browser terminal)
+ * @property {"container" | "vm"} [kind] `vm`: a full VM (a whole-OS image reached by SSH only: no portal, notebook or browser terminal)
  * @property {string} hourlyPriceMicros
  * @property {string} hourlyPriceUsd
  * @property {string} storageHourlyMicros
@@ -304,7 +304,7 @@
  * @property {string} image
  * @property {string | null} tag
  * @property {"ssh" | "jupyter" | "app"} launchMode
- * @property {"container" | "vm"} [kind] `vm`: a full virtual machine from one of our whole-OS images (`image` is its key; SSH only)
+ * @property {"container" | "vm"} [kind] `vm`: a full VM from one of our whole-OS images (`image` is its key; SSH only)
  * @property {Record<string, string>} env
  * @property {{ port: number, protocol: "tcp" | "udp", label?: string }[]} ports
  * @property {number} defaultDiskGb
@@ -661,7 +661,7 @@
  * @property {string[]} [tags] up to 10 tags, each `[a-z0-9][a-z0-9-_.:]{0,31}`
  * @property {string[]} [fallbackPlanIds] up to 2 plan ids to try, in order, when the main plan has no host
  * @property {boolean} [allowSelfStop] let the server stop itself with its per-server token
- * @property {"container" | "vm"} [kind] `vm`: launch a full virtual machine (the template must be a virtual machine template, for example `ubuntu-22-04-vm`; SSH only, on some GPU plans, on-demand: no `pricing: "interruptible"`, `webTerminal` or `volumeId`). Optional: the template decides, a value that disagrees is refused (`template_kind_mismatch`)
+ * @property {"container" | "vm"} [kind] `vm`: launch a full VM (the template must be a VM template, for example `ubuntu-22-04-vm`; SSH only, on some GPU plans, on-demand: no `pricing: "interruptible"`, `webTerminal` or `volumeId`). Optional: the template decides, a value that disagrees is refused (`template_kind_mismatch`)
  * @property {boolean} [webTerminal] reserve one extra port and run a browser terminal on the server (only while the platform offers it; read the address and password with `servers.terminal`)
  * @property {string[]} [variableSetIds] saved variable sets to attach (ids or names, up to 5; `variableSets`); a later set wins, a variable in `env` wins over every set
  * @property {number} [count] launch this many identical servers, 1 to 10 (default 1), named `<label>-1` ... `<label>-N`; the balance must cover all of them. Above 1 the answer is a `ServerBatch` (202). Needs no `volumeId`
