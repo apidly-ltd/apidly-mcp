@@ -290,6 +290,32 @@ export function endpointPrice(r) {
   };
 }
 
+/** What to tell the person when an endpoint's API key reached its monthly limit (`keyLimit.reached`). */
+export const ENDPOINT_KEY_LIMIT_NOTE =
+  "No new workers start: the API key this endpoint's usage counts toward reached its monthly spending limit. Workers already running keep serving, and the endpoint stays active. Ask a person to raise the key's limit (API keys in the console), or wait for the new month. https://apidly.com/docs/spending-limits";
+
+/**
+ * Adds `keyLimitNote` to an endpoint whose key reached its limit, and to `endpoint` of a detail answer.
+ * @param {any} r a list answer (`{ endpoints }`), a detail answer (`{ endpoint }`) or one endpoint
+ */
+export function endpointKeyLimitNotes(r) {
+  /** @param {any} e */
+  const mark = (e) =>
+    e && typeof e === "object" && e.keyLimit?.reached === true
+      ? { ...e, keyLimitNote: ENDPOINT_KEY_LIMIT_NOTE }
+      : e;
+  if (!r || typeof r !== "object") {
+    return r;
+  }
+  if (Array.isArray(r.endpoints)) {
+    return { ...r, endpoints: r.endpoints.map(mark) };
+  }
+  if (r.endpoint) {
+    return { ...r, endpoint: mark(r.endpoint) };
+  }
+  return mark(r);
+}
+
 /**
  * @param {any} client an `Apidly` instance (or anything with the same methods)
  * @param {{ readOnly?: boolean, allowWrites?: boolean, maxHourlyUsd?: number, writeClient?: any }} [options]
@@ -1481,18 +1507,20 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "list_endpoints",
-      "List serverless endpoints (workers that scale with requests). Answers an error when the feature is not available to the account. A paused endpoint says why in `pausedReason`: `manual` (a person or API call), `runway` (balance would last under an hour), `failures` (three worker requests in a row failed), `spend_cap` (monthly cap reached) or `staff` (serverless was switched off for the organization; the endpoint resumes by itself when access comes back).",
+      "List serverless endpoints (workers that scale with requests). Answers an error when the feature is not available to the account. A paused endpoint says why in `pausedReason`: `manual` (a person or API call), `runway` (balance would last under an hour), `failures` (three worker requests in a row failed), `spend_cap` (monthly cap reached) or `staff` (serverless was switched off for the organization; the endpoint resumes by itself when access comes back). An endpoint whose API key reached its monthly spending limit stays active but starts no new workers: it has `keyLimit.reached: true` and a `keyLimitNote` saying what to do.",
       schema({}),
-      () => client.endpoints.list()
+      async () => endpointKeyLimitNotes(await client.endpoints.list())
     ),
     tool(
       "get_endpoint",
-      "Show one serverless endpoint with its workers and recent scaling events, and `price`: what one worker costs per hour at today's plan price (compute and disk), with the model cache's share when the endpoint has one. A paused endpoint says why in `pausedReason`: `manual` (a person or API call), `runway` (balance would last under an hour), `failures` (three worker requests in a row failed), `spend_cap` (monthly cap reached) or `staff` (serverless was switched off for the organization; the endpoint resumes by itself when access comes back).",
+      "Show one serverless endpoint with its workers and recent scaling events, and `price`: what one worker costs per hour at today's plan price (compute and disk), with the model cache's share when the endpoint has one. A paused endpoint says why in `pausedReason`: `manual` (a person or API call), `runway` (balance would last under an hour), `failures` (three worker requests in a row failed), `spend_cap` (monthly cap reached) or `staff` (serverless was switched off for the organization; the endpoint resumes by itself when access comes back). An endpoint whose API key reached its monthly spending limit stays active but starts no new workers: it has `keyLimit.reached: true` and a `keyLimitNote` saying what to do.",
       schema({ endpointId: id("Endpoint id, as listed by list_endpoints.") }, [
         "endpointId",
       ]),
       async ({ endpointId }) =>
-        endpointPrice(await client.endpoints.get(endpointId))
+        endpointKeyLimitNotes(
+          endpointPrice(await client.endpoints.get(endpointId))
+        )
     ),
     // Read-only views of the rest of the API (wave 59 surfaces sweep). Nothing here changes anything or spends money.
     tool(

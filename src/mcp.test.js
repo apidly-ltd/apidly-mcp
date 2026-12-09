@@ -1679,6 +1679,51 @@ describe("main", () => {
   });
 });
 
+describe("list_endpoints and get_endpoint when the key's limit is reached", () => {
+  const limited = {
+    id: "e1",
+    status: "active",
+    keyLimit: { keyId: "k", reached: true },
+  };
+  const fine = {
+    id: "e2",
+    status: "active",
+    keyLimit: { keyId: "k", reached: false },
+  };
+
+  it("adds a plain note to the limited endpoint only, in a list and in a detail answer", async () => {
+    const { endpointKeyLimitNotes, ENDPOINT_KEY_LIMIT_NOTE } = await import(
+      "./tools.js"
+    );
+    const list = endpointKeyLimitNotes({ endpoints: [limited, fine] });
+    expect(list.endpoints[0].keyLimitNote).toBe(ENDPOINT_KEY_LIMIT_NOTE);
+    expect(list.endpoints[1].keyLimitNote).toBeUndefined();
+    expect(
+      endpointKeyLimitNotes({ endpoint: limited, workers: [] }).endpoint
+        .keyLimitNote
+    ).toContain("https://apidly.com/docs/spending-limits");
+    expect(ENDPOINT_KEY_LIMIT_NOTE).toContain("No new workers start");
+    // An answer without the field (an older server) passes through unchanged.
+    expect(endpointKeyLimitNotes({ endpoint: { id: "e3" } })).toEqual({
+      endpoint: { id: "e3" },
+    });
+  });
+
+  it("both tool descriptions mention it, and the tools return the note", async () => {
+    for (const name of ["list_endpoints", "get_endpoint"]) {
+      const t = buildTools({
+        endpoints: {
+          list: async () => ({ endpoints: [limited] }),
+          get: async () => ({ endpoint: limited }),
+        },
+      }).find((x) => x.name === name);
+      expect(t.description).toContain("keyLimit.reached");
+      const out = JSON.stringify(await t.run({ endpointId: "e1" }));
+      expect(out).toContain("keyLimitNote");
+    }
+  });
+});
+
 describe("get_endpoint price (read only)", () => {
   it("adds the price per worker and the model cache's share when the endpoint has a cache", async () => {
     const { endpointPrice } = await import("./tools.js");

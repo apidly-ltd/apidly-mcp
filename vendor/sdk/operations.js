@@ -297,6 +297,7 @@ export const OPERATIONS = {
   "endpoints.rollout": { method: "post", path: "/endpoints/{id}/rollout" },
   "endpoints.groups": { method: "get", path: "/endpoints/{id}/groups" },
   "endpoints.setGroups": { method: "put", path: "/endpoints/{id}/groups" },
+  "endpoints.setApiKey": { method: "put", path: "/endpoints/{id}/api-key" },
   "functions.list": { method: "get", path: "/functions" },
   "functions.deploy": { method: "post", path: "/functions" },
   "functions.get": { method: "get", path: "/functions/{name}" },

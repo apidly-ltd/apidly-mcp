@@ -1015,6 +1015,9 @@ export class Apidly {
       /** Replace the worker groups (up to 5, filled in the order given; `[]` returns to one implicit group). @param {string} id @param {import("./types.js").EndpointGroupInput[]} groups @param {RequestOptions} [o] @returns {Promise<{ groups: import("./types.js").EndpointGroup[] }>} */
       setGroups: (id, groups, o) =>
         call("endpoints.setGroups", { id }, { body: { groups }, ...o }),
+      /** Count the endpoint's usage toward another API key of the organization, or none (`null`: only the organization's limits apply). @param {string} id @param {string | null} apiKeyId @param {RequestOptions} [o] @returns {Promise<{ endpointId: string, apiKeyId: string | null }>} */
+      setApiKey: (id, apiKeyId, o) =>
+        call("endpoints.setApiKey", { id }, { body: { apiKeyId }, ...o }),
     };
 
     this.functions = {

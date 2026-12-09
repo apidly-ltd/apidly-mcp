@@ -482,7 +482,7 @@
 
 /**
  * One webhook event type. `webhooks.list` returns the current list in `events`; a newer API may send more.
- * @typedef {"server.requested" | "server.approved" | "server.rejected" | "server.cancelled" | "server.provisioning" | "server.running" | "server.stopped" | "server.interrupted" | "server.failed" | "server.destroyed" | "server.resumed" | "server.offline" | "server.back_online" | "server.disk_low" | "server.gpu_idle" | "server.rental_ending" | "server.rental_ended" | "plan.available" | "endpoint.created" | "endpoint.paused" | "endpoint.resumed" | "endpoint.stopped" | "endpoint.deleted" | "endpoint.scaled" | "endpoint.job.completed" | "payment.failed" | "balance.low" | "balance.exhausted" | "balance.topped_up" | "invoice.created" | "budget.threshold" | "alert.triggered" | "member.invited" | "member.joined" | "member.removed" | "api_key.created" | "api_key.revoked" | "api_key.rotated" | "api_key.updated" | "api_key.limit_reached" | "transfer.completed" | "transfer.failed" | "transfer.unverified" | "volume.created" | "volume.deleted" | "server.contract_expiring" | "server.contract_expired"} WebhookEventType
+ * @typedef {"server.requested" | "server.approved" | "server.rejected" | "server.cancelled" | "server.provisioning" | "server.running" | "server.stopped" | "server.interrupted" | "server.failed" | "server.destroyed" | "server.resumed" | "server.offline" | "server.back_online" | "server.disk_low" | "server.gpu_idle" | "server.rental_ending" | "server.rental_ended" | "plan.available" | "endpoint.created" | "endpoint.paused" | "endpoint.resumed" | "endpoint.stopped" | "endpoint.deleted" | "endpoint.scaled" | "endpoint.job.completed" | "endpoint.key_limit_reached" | "payment.failed" | "balance.low" | "balance.exhausted" | "balance.topped_up" | "invoice.created" | "budget.threshold" | "alert.triggered" | "member.invited" | "member.joined" | "member.removed" | "api_key.created" | "api_key.revoked" | "api_key.rotated" | "api_key.updated" | "api_key.limit_reached" | "transfer.completed" | "transfer.failed" | "transfer.unverified" | "volume.created" | "volume.deleted" | "server.contract_expiring" | "server.contract_expired"} WebhookEventType
  */
 
 /**
@@ -998,6 +998,7 @@ export {};
  * @property {string} [createdAt]
  * @property {number} [activeWorkers] `GET /endpoints` only: workers starting or running.
  * @property {number} [readyWorkers] `GET /endpoints` only: workers passing the health check.
+ * @property {{ keyId: string, reached: boolean } | null} [keyLimit] `GET /endpoints` and `GET /endpoints/{id}` only: the API key the endpoint's usage counts toward and whether its monthly limit is reached (then no new worker starts).
  */
 
 /**
