@@ -2,7 +2,7 @@
   "name": "@apidly/mcp",
   "mcpName": "io.github.apidly-ltd/apidly-mcp",
   "version": "0.1.50",
-  "description": "Model Context Protocol server for Apidly: lets an AI assistant list plans, deploy and manage GPU servers, read logs, usage and balance. No dependencies.",
+  "description": "Model Context Protocol server for Apidly: lets an AI assistant list plans, deploy and manage GPU servers, read logs, usage, balance and spend status. Works with spending-limited API keys. No dependencies.",
   "keywords": [
     "gpu",
     "ai",
