@@ -4,15 +4,19 @@ import { createServer, UNTRUSTED_HINT } from "./protocol.js";
 import { loadSdk } from "./sdk.js";
 import { buildTools, formatError } from "./tools.js";
 
+/** New servers one session may request unless --max-launches says otherwise: stops an agent that loops. */
+export const DEFAULT_MAX_LAUNCHES = 10;
+
 const HELP = `apidly-mcp ${MCP_VERSION}: Model Context Protocol server for Apidly (stdio)
 
-Usage: apidly-mcp [--allow-writes] [--max-hourly-usd N] [--read-only] [--base-url URL]
+Usage: apidly-mcp [--allow-writes] [--max-hourly-usd N] [--max-launches N] [--read-only] [--base-url URL]
 
   By default only the tools that read are offered: nothing can be launched, stopped, deleted or paid.
 
   --allow-writes      also offer the tools that change things (launch, start, stop, restart, destroy, labels, alerts,
                       schedules, SSH keys, top-up links). Money-spending and destructive ones still need confirm=true.
   --max-hourly-usd N  refuse any launch whose quoted price per running hour is above N US dollars
+  --max-launches N    request at most N new servers in this session (default ${DEFAULT_MAX_LAUNCHES}, at most 1000)
   --read-only         offer only the tools that read, even with --allow-writes
   --base-url URL      API address (default https://apidly.com; env APIDLY_API_URL)
   --version           print the version
@@ -22,6 +26,7 @@ Environment:
   APIDLY_API_KEY             the API key to act with (required). Use a read-only key to make changes impossible.
   APIDLY_MCP_ALLOW_WRITES    1 or true: same as --allow-writes
   APIDLY_MCP_MAX_HOURLY_USD  same as --max-hourly-usd
+  APIDLY_MCP_MAX_LAUNCHES    same as --max-launches
   APIDLY_MCP_READ_ONLY       1 or true: same as --read-only
 
 The server speaks JSON-RPC on stdin and stdout; logs go to stderr and never contain the key.
@@ -43,6 +48,8 @@ export async function main(argv, io = {}) {
   /** @type {string | undefined} */
   let maxHourly = env.APIDLY_MCP_MAX_HOURLY_USD || undefined;
   /** @type {string | undefined} */
+  let maxLaunchesRaw = env.APIDLY_MCP_MAX_LAUNCHES || undefined;
+  /** @type {string | undefined} */
   let baseUrl;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -62,6 +69,12 @@ export async function main(argv, io = {}) {
       maxHourly = argv[++i];
       if (!maxHourly) {
         stderr.write("apidly-mcp: --max-hourly-usd needs a value\n");
+        return 2;
+      }
+    } else if (a === "--max-launches") {
+      maxLaunchesRaw = argv[++i];
+      if (!maxLaunchesRaw) {
+        stderr.write("apidly-mcp: --max-launches needs a value\n");
         return 2;
       }
     } else if (a === "--base-url") {
@@ -85,6 +98,22 @@ export async function main(argv, io = {}) {
       );
       return 2;
     }
+  }
+  const maxLaunches =
+    maxLaunchesRaw === undefined
+      ? DEFAULT_MAX_LAUNCHES
+      : Number(maxLaunchesRaw);
+  if (
+    !(
+      (maxLaunchesRaw === undefined || /^\d{1,4}$/.test(maxLaunchesRaw)) &&
+      maxLaunches >= 1 &&
+      maxLaunches <= 1000
+    )
+  ) {
+    stderr.write(
+      "apidly-mcp: --max-launches needs a whole number from 1 to 1000\n"
+    );
+    return 2;
   }
   const writes = allowWrites && !readOnly;
   const apiKey = (env.APIDLY_API_KEY ?? "").trim();
@@ -112,6 +141,7 @@ export async function main(argv, io = {}) {
       readOnly,
       allowWrites: writes,
       writeClient,
+      maxLaunches,
       ...(maxHourlyUsd === undefined ? {} : { maxHourlyUsd }),
     }),
     formatError,
@@ -120,12 +150,12 @@ export async function main(argv, io = {}) {
     redact: (t) => (apiKey.length >= 8 ? t.split(apiKey).join("[api key]") : t),
     instructions: `${
       writes
-        ? `Manage an Apidly account. Tools that spend money or stop or delete things need confirm=true; tell the person the price (quote_launch) and ask before setting it. Never pay: create_topup_link only returns a link for the person.${maxHourlyUsd === undefined ? "" : ` Launches above $${maxHourlyUsd}/h are refused.`}`
+        ? `Manage an Apidly account. Tools that spend money or stop or delete things need confirm=true; tell the person the price (quote_launch) and ask before setting it. Never pay: create_topup_link only returns a link for the person.${maxHourlyUsd === undefined ? "" : ` Launches above $${maxHourlyUsd}/h are refused.`} At most ${maxLaunches} new servers can be requested in this session.`
         : "Read-only access to an Apidly account: plans, templates, servers, logs, usage, balance and endpoints. Changes are off; the person can start the server with --allow-writes to allow them."
     } ${UNTRUSTED_HINT}`,
   });
   stderr.write(
-    `apidly-mcp ${MCP_VERSION} ready${writes ? ` (writes allowed${maxHourlyUsd === undefined ? "" : `, launches up to $${maxHourlyUsd}/h`})` : " (read-only)"}\n`
+    `apidly-mcp ${MCP_VERSION} ready${writes ? ` (writes allowed${maxHourlyUsd === undefined ? "" : `, launches up to $${maxHourlyUsd}/h`}, at most ${maxLaunches} new servers)` : " (read-only)"}\n`
   );
   await server.serve(io.stdin ?? process.stdin, stdout);
   return 0;

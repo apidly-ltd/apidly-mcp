@@ -1,6 +1,6 @@
 {
   "name": "apidly",
-  "version": "0.1.50",
+  "version": "0.1.61",
   "description": "Price, launch and manage GPU servers on Apidly from Gemini CLI. Read-only by default, with an optional hourly price cap.",
   "mcpServers": {
     "apidly": {

@@ -70,16 +70,19 @@ async function* iterate(listFn, key, params = {}) {
   let cursor = params.cursor;
   const seen = new Set();
   do {
-    const page = await listFn({ ...params, cursor });
-    yield* page[key] ?? [];
-    cursor = page.nextCursor ?? undefined;
-    if (cursor && seen.has(cursor)) {
-      // A cursor that comes back would loop forever; stop with an error instead.
+    // Check the cursor before using it, and track the initial one too: a page that returns a cursor already used
+    // (the first page included) would otherwise be fetched and yielded once more before the loop caught it.
+    if (cursor !== undefined && seen.has(cursor)) {
       throw new ApidlyError(
         `The list returned the cursor ${JSON.stringify(cursor)} twice.`
       );
     }
-    seen.add(cursor);
+    if (cursor !== undefined) {
+      seen.add(cursor);
+    }
+    const page = await listFn({ ...params, cursor });
+    yield* page[key] ?? [];
+    cursor = page.nextCursor ?? undefined;
   } while (cursor);
 }
 
@@ -104,6 +107,33 @@ function newIdempotencyKey() {
   b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
   const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Waits `ms` through `sleep` (the injectable hook) but settles as soon as `signal` aborts, so a cancel never waits out a
+ * backoff. Resolves either way; the caller checks `signal.aborted` afterwards.
+ * @param {(ms: number) => Promise<unknown>} sleep @param {number} ms @param {AbortSignal | undefined} signal
+ * @returns {Promise<void>}
+ */
+async function abortableSleep(sleep, ms, signal) {
+  if (!signal) {
+    await sleep(ms);
+    return;
+  }
+  if (signal.aborted) {
+    return;
+  }
+  /** @type {() => void} */
+  let onAbort = () => undefined;
+  const aborted = new Promise((resolve) => {
+    onAbort = () => resolve(undefined);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+  try {
+    await Promise.race([sleep(ms), aborted]);
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
 }
 
 /**
@@ -144,9 +174,10 @@ function attemptSignal(ms, outer) {
 /**
  * Server-Sent Events of a response body as `{ event, data, id }` (comment lines such as heartbeats are skipped).
  * @param {ReadableStream<Uint8Array> | null} body
+ * @param {() => void} [onChunk] called after every read that returns (a liveness signal for an idle timer)
  * @returns {AsyncGenerator<{ event: string, data: string, id: string | null }, void, undefined>}
  */
-async function* sseEvents(body) {
+async function* sseEvents(body, onChunk) {
   if (!body) {
     return;
   }
@@ -156,6 +187,7 @@ async function* sseEvents(body) {
   try {
     while (true) {
       const { done, value } = await reader.read();
+      onChunk?.();
       buf += dec.decode(value, { stream: !done }).replace(/\r\n?/g, "\n");
       let cut = buf.indexOf("\n\n");
       while (cut !== -1) {
@@ -230,7 +262,7 @@ export class Apidly {
       ((/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms)));
     if (typeof this.fetch !== "function") {
       throw new ApidlyError(
-        "No fetch available: use Node 20+ or pass the `fetch` option."
+        "No fetch available: use Node 18+ or pass the `fetch` option."
       );
     }
 
@@ -422,7 +454,7 @@ export class Apidly {
       /** Copy a shared template (share link token) into your organization. @param {string} token @param {RequestOptions} [o] @returns {Promise<{ template: import("./types.js").Template }>} */
       importShared: (token, o) =>
         call("templates.importShared", { token }, withKey(o)),
-      /** Report a shared template for review; opens a support ticket. @param {string} token @param {{ reason: "malware" | "illegal" | "secrets" | "other", details?: string }} body @param {RequestOptions} [o] @returns {Promise<{ ticketId: string }>} */
+      /** Report a shared template for review; opens a support ticket. @param {string} token @param {{ reason: "malware" | "phishing" | "illegal" | "secrets" | "other", details?: string }} body @param {RequestOptions} [o] @returns {Promise<{ ticketId: string }>} */
       reportShared: (token, body, o) =>
         call("templates.reportShared", { token }, { body, ...withKey(o) }),
     };
@@ -439,8 +471,8 @@ export class Apidly {
       iter: (q, o) => iter("sshKeys.list", "keys")(q, o),
       /** One key of the organization, the same fields as a list item. 404 `not_found` for an id that is not yours. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ key: import("./types.js").SshKey }>} */
       get: (id, o) => call("sshKeys.get", { id }, o),
-      /** Save a public SSH key for new servers. @param {{ name: string, publicKey: string }} body @param {RequestOptions} [o] @returns {Promise<{ key: import("./types.js").SshKey }>} */
-      create: (body, o) => call("sshKeys.create", {}, { body, ...o }),
+      /** Save a public SSH key for new servers. A random Idempotency-Key is sent unless you pass one. @param {{ name: string, publicKey: string }} body @param {RequestOptions} [o] @returns {Promise<{ key: import("./types.js").SshKey }>} */
+      create: (body, o) => call("sshKeys.create", {}, { body, ...withKey(o) }),
       /** Only the name changes; servers that carry the key are untouched. Needs scope `full`. @param {string} id @param {string} name 1 to 60 characters @param {RequestOptions} [o] @returns {Promise<{ key: import("./types.js").SshKey }>} */
       rename: (id, name, o) =>
         call("sshKeys.rename", { id }, { body: { name }, ...o }),
@@ -476,10 +508,11 @@ export class Apidly {
       iter: (q, o) => iterate((p) => this.servers.list(p, o), "servers", q),
       /**
        * Request a server. Resolves with `{ deployment, server, automation }`; `server` is null while Apidly reviews the
-       * request (some new servers are reviewed before they start). `automation` is null unless `body.automation` was sent.
+       * request (some new servers are reviewed before they start), and `review` then has words to show and a docs link.
+       * `automation` is null unless `body.automation` was sent.
        * A random Idempotency-Key is sent unless you pass `idempotencyKey`. For several identical servers use `createMany`.
        * @param {Omit<import("./types.js").CreateServerParams, "count">} body @param {RequestOptions} [o]
-       * @returns {Promise<{ deployment: import("./types.js").Deployment, server: import("./types.js").Server | null, automation?: { saved: boolean, rules: Record<string, any>, fromDefaults?: boolean } | null }>}
+       * @returns {Promise<{ deployment: import("./types.js").Deployment, server: import("./types.js").Server | null, review?: import("./types.js").ReviewNotice, automation?: { saved: boolean, rules: Record<string, any>, fromDefaults?: boolean } | null }>}
        */
       create: (body, o) => call("servers.create", {}, { body, ...withKey(o) }),
       /**
@@ -627,12 +660,12 @@ export class Apidly {
       /** Remove a saved key from a running server (it stays saved). Needs scope `full`. @param {string} id @param {string} keyId @param {RequestOptions} [o] @returns {Promise<{ keys: { id: string, name: string, fingerprint: string, attached: boolean }[], live: boolean }>} */
       detachSshKey: (id, keyId, o) =>
         call("servers.detachSshKey", { id, keyId }, o),
-      /** HTTPS addresses of a server: one route per exposed port, `available` ports that can still get one; `enabled` is false while the gateway is off. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ enabled: boolean, baseDomain: string | null, customDomains: boolean, routes: { id: string, port: number, host: string, url: string, access: "public" | "private", isApp: boolean, domains: { id: string, status: "pending" | "verified" | "active" | "failed", verifiedAt: string | null, txt: { name: string, value: string }, cname: { name: string, value: string } }[] }[], available: number[] }>} */
+      /** HTTPS addresses of a server: one route per exposed port, `available` ports that can still get one; `enabled` is false while the gateway is off. @param {string} id @param {RequestOptions} [o] @returns {Promise<import("./types.js").GatewayView>} */
       gateway: (id, o) => call("servers.gateway", { id }, o),
-      /** Give a mapped port of a running server an HTTPS address (private unless `access` is "public"). Needs scope `servers`. @param {string} id @param {number} port @param {"public" | "private"} [access] @param {RequestOptions} [o] @returns {Promise<{ id: string, port: number, host: string, url: string, access: "public" | "private", isApp: boolean, domains: { id: string, status: "pending" | "verified" | "active" | "failed", verifiedAt: string | null, txt: { name: string, value: string }, cname: { name: string, value: string } }[] }>} */
+      /** Give a mapped port of a running server an HTTPS address (private unless `access` is "public"). Needs scope `servers`. @param {string} id @param {number} port @param {"public" | "private"} [access] @param {RequestOptions} [o] @returns {Promise<import("./types.js").GatewayRoute>} */
       exposePort: (id, port, access, o) =>
         call("servers.exposePort", { id }, { body: { port, access }, ...o }),
-      /** Make an address public or private. Needs scope `servers`. @param {string} id @param {number} port @param {"public" | "private"} access @param {RequestOptions} [o] @returns {Promise<{ id: string, port: number, host: string, url: string, access: "public" | "private", isApp: boolean, domains: { id: string, status: "pending" | "verified" | "active" | "failed", verifiedAt: string | null, txt: { name: string, value: string }, cname: { name: string, value: string } }[] }>} */
+      /** Make an address public or private. Needs scope `servers`. @param {string} id @param {number} port @param {"public" | "private"} access @param {RequestOptions} [o] @returns {Promise<import("./types.js").GatewayRoute>} */
       setPortAccess: (id, port, access, o) =>
         call("servers.setPortAccess", { id, port }, { body: { access }, ...o }),
       /**
@@ -685,7 +718,7 @@ export class Apidly {
        * A random Idempotency-Key is sent unless you pass `idempotencyKey`.
        * Pass `shownHourlyMicros` (for example from `estimateClone`) to be refused with `price_changed` when it costs more.
        * @param {string} id @param {{ label?: string, secretEnv?: Record<string, string> } & import("./types.js").ShownPrice} [body] @param {RequestOptions} [o]
-       * @returns {Promise<{ deployment: import("./types.js").Deployment, server: import("./types.js").Server | null, sourceServerId: string }>}
+       * @returns {Promise<{ deployment: import("./types.js").Deployment, server: import("./types.js").Server | null, review?: import("./types.js").ReviewNotice, sourceServerId: string }>}
        */
       clone: (id, body, o) =>
         call("servers.clone", { id }, { body: body ?? {}, ...withKey(o) }),
@@ -763,7 +796,7 @@ export class Apidly {
        * `feature_unavailable` otherwise). Each entry of `results` is `ok: true` with the server's new `status`, or
        * `ok: false` with the `error` that server would have answered alone; the others still change. `force` skips the
        * unfinished-transfer check. A destroy cannot be undone.
-       * @param {{ action: "start" | "stop" | "restart" | "destroy", serverIds: string[], force?: boolean }} body @param {RequestOptions} [o]
+       * @param {{ action: "start" | "stop" | "restart" | "destroy", serverIds?: string[], tags?: string[], expectCount?: number, dryRun?: boolean, force?: boolean }} body pass `serverIds` or `tags` (every server carrying all of them, at most 100), not both; `dryRun` (tags only) answers `matched` and acts on nothing; a destroy by tags needs `expectCount`, the number you expect to delete (409 `confirmation_mismatch` otherwise) @param {RequestOptions} [o]
        * @returns {Promise<{ action: string, results: { id: string, ok: boolean, status?: string, error?: { code: string, message: string } }[], changed: number, failed: number }>}
        */
       bulkAction: (body, o) => call("servers.bulkAction", {}, { body, ...o }),
@@ -773,7 +806,7 @@ export class Apidly {
       billing: (id, o) => call("servers.billing", { id }, o),
       /** Whether each mapped port of a running server answers, probed from our side. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ ports: { internal: number, reachable: boolean | null }[], checkedAt: string }>} */
       portalHealth: (id, o) => call("servers.portalHealth", { id }, o),
-      /** DESTRUCTIVE: erases every file on the server, `/workspace` included, and recreates it from a freshly pulled image of the same configuration. Attached volumes and cloud copies are not affected; the SSH and app ports change. Ask the person before calling it. Owner, admin or the member who launched it. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ server: import("./types.js").Server }>} */
+      /** DESTRUCTIVE: erases every file on the server, `/workspace` included, and recreates it from a freshly pulled image of the same configuration. Attached volumes and cloud copies are not affected; the SSH and app ports change. Ask the person before calling it. Needs `servers.exec`; owner, admin or the member who launched it. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ server: import("./types.js").Server }>} */
       recreate: (id, o) => call("servers.recreate", { id }, withKey(o)),
       /**
        * Same as `servers.recreate` (DESTRUCTIVE: erases every file on the server), through the deprecated path
@@ -845,7 +878,7 @@ export class Apidly {
       },
       /** The endpoint with its workers and recent scaling events. @param {string} id @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
       get: (id, o) => call("endpoints.get", { id }, o),
-      /** Change an endpoint's scaling settings (only the fields given), e.g. `{ monthlySpendCapUsd: 50, resumeAtNewMonth: true, releaseStoppedAtCap: true }`. @param {string} id @param {Record<string, any>} body only the fields to change @param {RequestOptions} [o] @returns {Promise<{ endpoint: Record<string, any> }>} */
+      /** Change an endpoint's scaling settings (only the fields given), e.g. `{ monthlySpendCapUsd: 50, resumeAtNewMonth: true, releaseStoppedAtCap: true }`. `env` replaces the variables; `envKeep` lists secret variable names whose stored values stay as they are. @param {string} id @param {Record<string, any>} body only the fields to change @param {RequestOptions} [o] @returns {Promise<{ endpoint: Record<string, any> }>} */
       update: (id, body, o) => call("endpoints.update", { id }, { body, ...o }),
       /** Delete an endpoint: requests stop at once, workers are released within minutes. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ deleted: boolean }>} */
       delete: (id, o) => call("endpoints.delete", { id }, o),
@@ -1133,9 +1166,18 @@ export class Apidly {
       /** Cancel a call that has not finished. @param {string} name @param {string} callId @param {RequestOptions} [o] @returns {Promise<{ call: import("./types.js").FunctionCall }>} */
       cancelCall: (name, callId, o) =>
         call("functions.cancelCall", { name, callId }, o),
-      /** Recent log lines of the function's workers (what it printed, and its tracebacks). @param {string} name @param {{ tail?: number, worker?: string }} [q] @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
+      /** Recent log lines of the function's workers (what it printed, and its tracebacks). @param {string} name @param {{ tail?: number, worker?: string }} [q] `tail`: 1 to 500 lines (default 100); `worker`: only that worker's server id @param {RequestOptions} [o] @returns {Promise<{ workers: { serverId: string, label: string, logs: string, error: boolean }[] }>} */
       logs: (name, q, o) =>
         call("functions.logs", { name }, { query: q, ...o }),
+      /** Stored versions of a function, newest first: when each was deployed, by whom (member and API key), its content hash, and `active` for the live one (`{ versions }`). The source is never returned. @param {string} name @param {RequestOptions} [o] @returns {Promise<{ versions: import("./types.js").FunctionVersion[] }>} */
+      versions: (name, o) => call("functions.versions", { name }, o),
+      /** Make a stored version the live one again, as a new deploy event (the version number goes up). GPU, time limits, scaling and variables stay as they are now. 404 for a version that is not stored, 409 for the live one. Needs scope `full`. A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} name @param {number} version @param {RequestOptions} [o] @returns {Promise<{ function: import("./types.js").FunctionDeployment }>} */
+      rollback: (name, version, o) =>
+        call(
+          "functions.rollback",
+          { name },
+          { body: { version }, ...withKey(o) }
+        ),
     };
 
     this.volumes = {
@@ -1191,9 +1233,9 @@ export class Apidly {
       get: (id, o) => call("transfers.get", { id }, o),
       /** Needs scope `full`. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ transfer: Record<string, any> }>} */
       cancel: (id, o) => call("transfers.cancel", { id }, o),
-      /** Restore a finished backup onto its own server, or onto `instanceId` (a running server of the organization). Files with the same name there are overwritten. 404 `feature_unavailable` while cloud storage is off. @param {string} id @param {{ instanceId?: string, acknowledgeInsecureHost?: boolean }} [body] @param {RequestOptions} [o] @returns {Promise<{ transfer: Record<string, any> }>} */
+      /** Restore a finished backup onto its own server, or onto `instanceId` (a running server of the organization). Files with the same name there are overwritten. 404 `feature_unavailable` while cloud storage is off. A random Idempotency-Key is sent unless you pass one. @param {string} id @param {{ instanceId?: string, acknowledgeInsecureHost?: boolean }} [body] @param {RequestOptions} [o] @returns {Promise<{ transfer: Record<string, any> }>} */
       restore: (id, body, o) =>
-        call("transfers.restore", { id }, { body: body ?? {}, ...o }),
+        call("transfers.restore", { id }, { body: body ?? {}, ...withKey(o) }),
       /** Cloud backup schedules: hourly, daily or weekly (404 `feature_unavailable` while cloud storage is off). @param {PageParams} [q] @param {RequestOptions} [o] @returns {Promise<{ schedules: Record<string, any>[], nextCursor: string | null }>} */
       listSchedules: (q, o) =>
         call("transfers.listSchedules", {}, { query: q, ...o }),
@@ -1212,8 +1254,9 @@ export class Apidly {
       list: (q, o) => call("cloudConnections.list", {}, { query: q, ...o }),
       /** Every cloud storage connection, following `nextCursor` across pages. @param {PageParams} [q] @param {RequestOptions} [o] @returns {AsyncGenerator<Record<string, any>, void, undefined>} */
       iter: (q, o) => iter("cloudConnections.list", "connections")(q, o),
-      /** Owner or admin key with scope `full`. @param {{ kind: "s3" | "b2", name: string, bucket: string, accessKeyId: string, secretAccessKey: string, endpoint?: string, region?: string } | { kind: "hf", name: string, repo: string, token: string, repoType?: "model" | "dataset", revision?: string, prefix?: string }} body @param {RequestOptions} [o] @returns {Promise<{ connection: Record<string, any> }>} */
-      create: (body, o) => call("cloudConnections.create", {}, { body, ...o }),
+      /** Owner or admin key with scope `full`. A random Idempotency-Key is sent unless you pass one. @param {{ kind: "s3" | "b2", name: string, bucket: string, accessKeyId: string, secretAccessKey: string, endpoint?: string, region?: string } | { kind: "hf", name: string, repo: string, token: string, repoType?: "model" | "dataset", revision?: string, prefix?: string }} body @param {RequestOptions} [o] @returns {Promise<{ connection: Record<string, any> }>} */
+      create: (body, o) =>
+        call("cloudConnections.create", {}, { body, ...withKey(o) }),
       /** Delete a cloud storage connection. @param {string} id @param {RequestOptions} [o] @returns {Promise<Record<string, any>>} */
       delete: (id, o) => call("cloudConnections.delete", { id }, o),
     };
@@ -1223,8 +1266,9 @@ export class Apidly {
       list: (q, o) => call("registries.list", {}, { query: q, ...o }),
       /** Every saved registry login, following `nextCursor` across pages. @param {PageParams} [q] @param {RequestOptions} [o] @returns {AsyncGenerator<{ id: string, host: string, username: string, last4: string, createdAt: string }, void, undefined>} */
       iter: (q, o) => iter("registries.list", "registries")(q, o),
-      /** Owner or admin key with scope `full`; the token is write-only. @param {{ host: string, username: string, token: string }} body @param {RequestOptions} [o] @returns {Promise<{ registry: Record<string, any> }>} */
-      create: (body, o) => call("registries.create", {}, { body, ...o }),
+      /** Owner or admin key with scope `full`; the token is write-only. A random Idempotency-Key is sent unless you pass one. @param {{ host: string, username: string, token: string }} body @param {RequestOptions} [o] @returns {Promise<{ registry: Record<string, any> }>} */
+      create: (body, o) =>
+        call("registries.create", {}, { body, ...withKey(o) }),
       /** Delete a saved registry login. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ deleted: boolean }>} */
       delete: (id, o) => call("registries.delete", { id }, o),
       /** Rotate the username and/or token (the host does not change). @param {string} id @param {{ username?: string, token?: string }} body @param {RequestOptions} [o] @returns {Promise<{ registry: { id: string, host: string, username: string, last4: string, createdAt: string } }>} */
@@ -1241,8 +1285,9 @@ export class Apidly {
     this.variableSets = {
       /** @param {RequestOptions} [o] @returns {Promise<{ variableSets: { id: string, name: string, variableNames: string[], createdAt: string, updatedAt: string }[] }>} */
       list: (o) => call("variableSets.list", {}, o),
-      /** @param {{ name: string, variables: Record<string, string> }} body @param {RequestOptions} [o] @returns {Promise<{ variableSet: { id: string, name: string, variableNames: string[], createdAt: string, updatedAt: string } }>} */
-      create: (body, o) => call("variableSets.create", {}, { body, ...o }),
+      /** A random Idempotency-Key is sent unless you pass one. @param {{ name: string, variables: Record<string, string> }} body @param {RequestOptions} [o] @returns {Promise<{ variableSet: { id: string, name: string, variableNames: string[], createdAt: string, updatedAt: string } }>} */
+      create: (body, o) =>
+        call("variableSets.create", {}, { body, ...withKey(o) }),
       /** By id or name. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ variableSet: { id: string, name: string, variableNames: string[], createdAt: string, updatedAt: string } }>} */
       get: (id, o) => call("variableSets.get", { id }, o),
       /** `variables` are merged in: a value replaces, `null` removes. @param {string} id @param {{ name?: string, variables?: Record<string, string | null> }} body @param {RequestOptions} [o] @returns {Promise<{ variableSet: Record<string, any> }>} */
@@ -1260,10 +1305,11 @@ export class Apidly {
        * `allowedCidrs` (up to 20 blocks) makes the key refuse calls from any other address with 401.
        * `endpointId` binds the key to one serverless endpoint: it can then only call that endpoint's proxy, OpenAI-style and jobs routes.
        * `monthlyLimitCents` sets a monthly spending limit (when spending limits per key are offered; 404 `feature_unavailable` otherwise).
+       * A random Idempotency-Key is sent unless you pass one.
        * @param {{ name: string, scope?: "read" | "servers" | "full", expiresAt?: string | null, allowedCidrs?: string[], permissions?: string[], endpointId?: string | null, monthlyLimitCents?: number | null }} body @param {RequestOptions} [o]
        * @returns {Promise<{ key: Record<string, any> }>}
        */
-      create: (body, o) => call("apiKeys.create", {}, { body, ...o }),
+      create: (body, o) => call("apiKeys.create", {}, { body, ...withKey(o) }),
       /** Revoke an API key; calls with it fail from then on. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ revoked: boolean, id: string }>} */
       revoke: (id, o) => call("apiKeys.revoke", { id }, o),
       /**
@@ -1276,11 +1322,12 @@ export class Apidly {
       /**
        * New secret for a key, same settings and a new id; the secret is in `key.key` of this response only. `graceMinutes`
        * 0 (default) revokes the old secret at once, up to 1440 keeps it working that long (`previous.endsAt`).
+       * A random Idempotency-Key is sent unless you pass one.
        * @param {string} id @param {{ graceMinutes?: number }} [body] @param {RequestOptions} [o]
        * @returns {Promise<{ key: Record<string, any>, previous: { id: string, prefix: string, endsAt: string } }>}
        */
       rotate: (id, body, o) =>
-        call("apiKeys.rotate", { id }, { body: body ?? {}, ...o }),
+        call("apiKeys.rotate", { id }, { body: body ?? {}, ...withKey(o) }),
       /**
        * Set a key's monthly spending limit in US cents, or remove it with `null`. It counts this UTC month's usage of the
        * servers and endpoints launched with the key and the storage of volumes created with it; at the limit, new
@@ -1326,8 +1373,15 @@ export class Apidly {
       set: (body, o) => call("notifications.set", {}, { body, ...o }),
       /** The in-app notifications of the member the key acts as, newest first, with the unread count. @param {{ limit?: number }} [q] 1 to 100, default 20 @param {RequestOptions} [o] @returns {Promise<{ items: Record<string, any>[], unread: number }>} */
       inbox: (q, o) => call("notifications.inbox", {}, { query: q, ...o }),
-      /** Mark every in-app notification as read. @param {RequestOptions} [o] @returns {Promise<{ ok: boolean }>} */
-      markRead: (o) => call("notifications.markRead", {}, o),
+      /** Mark the in-app notifications as read: every one, or only those created before `o.before` (ISO 8601 UTC, such as `2026-03-14T09:30:00Z`). @param {RequestOptions & { before?: string }} [o] @returns {Promise<{ ok: boolean }>} */
+      markRead: (o) => {
+        const { before, ...rest } = o ?? {};
+        return call(
+          "notifications.markRead",
+          {},
+          before === undefined ? rest : { body: { before }, ...rest }
+        );
+      },
     };
 
     this.support = {
@@ -1341,7 +1395,7 @@ export class Apidly {
         call("support.createTicket", {}, { body, ...withKey(o) }),
       /** One ticket with its messages, oldest first. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ ticket: Record<string, any> }>} */
       getTicket: (id, o) => call("support.getTicket", { id }, o),
-      /** Reply to a ticket (reopens it; 409 `ticket_closed` on a closed one). A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} id @param {string} message @param {RequestOptions} [o] @returns {Promise<{ message: Record<string, any> }>} */
+      /** Reply to a ticket (reopens one closed in the last 14 days; 409 `ticket_closed` when it was closed longer ago). A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {string} id @param {string} message @param {RequestOptions} [o] @returns {Promise<{ message: Record<string, any> }>} */
       reply: (id, message, o) =>
         call("support.reply", { id }, { body: { message }, ...withKey(o) }),
       /** Close a ticket. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ ok: boolean }>} */
@@ -1481,7 +1535,7 @@ export class Apidly {
        * and answer as `servers.create`. A random Idempotency-Key is sent unless you pass `idempotencyKey`.
        * Pass `shownHourlyMicros` (for example from `estimateLaunchAgain`) to be refused with `price_changed` when it costs more.
        * @param {string} id @param {{ label?: string, secretEnv?: Record<string, string> } & import("./types.js").ShownPrice} [body] @param {RequestOptions} [o]
-       * @returns {Promise<{ deployment: import("./types.js").Deployment, server: import("./types.js").Server | null, sourceDeploymentId: string }>}
+       * @returns {Promise<{ deployment: import("./types.js").Deployment, server: import("./types.js").Server | null, review?: import("./types.js").ReviewNotice, sourceDeploymentId: string }>}
        */
       launchAgain: (id, body, o) =>
         call(
@@ -1595,9 +1649,9 @@ export class Apidly {
     this.webhooks = {
       /** The endpoints and the event types you can subscribe to. Needs an owner or admin key with scope `full`. @param {RequestOptions} [o] @returns {Promise<{ webhooks: import("./types.js").Webhook[], events: string[], max: number }>} */
       list: (o) => call("webhooks.list", {}, o),
-      /** The signing `secret` is in this response only. `format`: `json` (default, signed envelope) or `slack`, `discord`, `teams` (a short message posted to that app's incoming-webhook URL, no signature header). @param {{ url: string, events: string[], format?: "json" | "slack" | "discord" | "teams", description?: string }} body @param {RequestOptions} [o] @returns {Promise<{ webhook: import("./types.js").Webhook, endpoint: import("./types.js").Webhook, secret: string }>} */
-      create: (body, o) => call("webhooks.create", {}, { body, ...o }),
-      /** Change `url`, `format`, `description`, `events` or `active`; only the fields sent change. Needs scope `full`. @param {string} id @param {{ url?: string, format?: "json" | "slack" | "discord" | "teams", description?: string, events?: string[], active?: boolean }} body @param {RequestOptions} [o] @returns {Promise<{ webhook: import("./types.js").Webhook }>} */
+      /** The signing `secret` is in this response only. `format`: `json` (default, signed envelope) or `slack`, `discord`, `teams`, `gchat` (a short message posted to that app's incoming-webhook URL, no signature header). A random Idempotency-Key is sent unless you pass one. @param {{ url: string, events: string[], format?: "json" | "slack" | "discord" | "teams" | "gchat", description?: string }} body @param {RequestOptions} [o] @returns {Promise<{ webhook: import("./types.js").Webhook, endpoint: import("./types.js").Webhook, secret: string }>} */
+      create: (body, o) => call("webhooks.create", {}, { body, ...withKey(o) }),
+      /** Change `url`, `format`, `description`, `events` or `active`; only the fields sent change. Needs scope `full`. @param {string} id @param {{ url?: string, format?: "json" | "slack" | "discord" | "teams" | "gchat", description?: string, events?: string[], active?: boolean }} body @param {RequestOptions} [o] @returns {Promise<{ webhook: import("./types.js").Webhook }>} */
       update: (id, body, o) => call("webhooks.update", { id }, { body, ...o }),
       /** Delete a webhook endpoint. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ ok: boolean }>} */
       delete: (id, o) => call("webhooks.delete", { id }, o),
@@ -1622,11 +1676,44 @@ export class Apidly {
     this.groups = {
       /** The organization's server groups. @param {RequestOptions} [o] @returns {Promise<{ groups: import("./types.js").Group[], nextCursor?: string | null }>} */
       list: (o) => call("groups.list", {}, o),
-      /** Create a server group that keeps a number of servers running. @param {Record<string, any>} body see the API reference (name, planId, templateId, diskGb, desiredCount, `constraints`: the hardware requirements of `servers.create`, refused with `constraint_unavailable` when the plan cannot meet them, `shownHourlyMicros`: refused with `price_changed` when one server costs more today, ...). A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {RequestOptions} [o] @returns {Promise<{ group: import("./types.js").Group }>} */
+      /** Create a server group that keeps a number of servers running. @param {Record<string, any>} body see the API reference (name, planId, templateId, diskGb, desiredCount, `maxHourlyPriceCents` (most one server may cost per hour of compute, in US cents; null for no limit), `constraints`: the hardware requirements of `servers.create`, refused with `constraint_unavailable` when the plan cannot meet them, `shownHourlyMicros`: refused with `price_changed` when one server costs more today, ...). A random Idempotency-Key is sent unless you pass `idempotencyKey`. @param {RequestOptions} [o] @returns {Promise<{ group: import("./types.js").Group }>} */
       create: (body, o) => call("groups.create", {}, { body, ...withKey(o) }),
-      /** The group with its member servers and events. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ group: import("./types.js").Group, effectiveDesired: number, members: Record<string, any>[], events: Record<string, any>[] }>} */
+      /** The group with its member servers and events. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ group: import("./types.js").Group, effectiveDesired: number, members: Record<string, any>[], distributed: import("./types.js").GroupDistributed, events: Record<string, any>[] }>} */
       get: (id, o) => call("groups.get", { id }, o),
-      /** Change a server group (only the fields given; `constraints: null` removes its hardware requirements). @param {string} id @param {Record<string, any>} body @param {RequestOptions} [o] @returns {Promise<{ group: import("./types.js").Group }>} */
+      /** The `distributed` block of the group (MASTER_ADDR, MASTER_PORT, WORLD_SIZE, NNODES and each server's NODE_RANK), read from `groups.get`. `node` keeps one rank. Returns the block, or with `format: "exports"` the `export KEY=value` lines (one rank only, else every rank under a `# rank N` comment). @param {string} id @param {{ node?: number, format?: "object" | "exports" }} [opts] @param {RequestOptions} [o] @returns {Promise<any>} */
+      distributedEnv: async (id, opts, o) => {
+        const { distributed } = await call("groups.get", { id }, o);
+        const only = opts?.node;
+        const nodes =
+          only === undefined
+            ? distributed.nodes
+            : distributed.nodes.filter(
+                /** @param {import("./types.js").GroupDistributedNode} n */ (
+                  n
+                ) => n.rank === only
+              );
+        if (only !== undefined && nodes.length === 0) {
+          throw new RangeError(`The group has no node with rank ${only}.`);
+        }
+        if (opts?.format !== "exports") {
+          return { ...distributed, nodes };
+        }
+        /** @param {import("./types.js").GroupDistributedNode} n */
+        const lines = (n) =>
+          Object.entries(n.env)
+            .map(([k, v]) => `export ${k}=${v}`)
+            .join("\n");
+        return nodes.length === 1 && only !== undefined
+          ? lines(nodes[0])
+          : nodes
+              .map(
+                /** @param {import("./types.js").GroupDistributedNode} n */ (
+                  n
+                ) => `# rank ${n.rank}\n${lines(n)}`
+              )
+              .join("\n\n");
+      },
+      /** Change a server group (only the fields given; `constraints: null` removes its hardware requirements). @param {string} id @param {Record<string, any>} body only the fields to change (also `desiredCount`, `minCount`, `maxCount`, `scaleDown`, `schedule`, `maxHourlyPriceCents`) @param {RequestOptions} [o] @returns {Promise<{ group: import("./types.js").Group }>} */
       update: (id, body, o) => call("groups.update", { id }, { body, ...o }),
       /** Its servers keep running, unmanaged. @param {string} id @param {RequestOptions} [o] @returns {Promise<{ deleted: boolean }>} */
       delete: (id, o) => call("groups.delete", { id }, o),
@@ -1735,7 +1822,14 @@ export class Apidly {
             { cause }
           );
         }
-        await this.sleep(Math.min(delay * 2 ** Math.min(failures, 4), 30_000));
+        await abortableSleep(
+          this.sleep,
+          Math.min(delay * 2 ** Math.min(failures, 4), 30_000),
+          o.signal
+        );
+        if (o.signal?.aborted) {
+          return;
+        }
         continue;
       }
       if (!res.ok) {
@@ -1754,16 +1848,26 @@ export class Apidly {
           res.headers,
           res.statusText
         );
-        if ([429, 500, 502, 503, 504].includes(res.status)) {
+        // A `retry-after` longer than the longest wait is the caller's to honour, never cut short: reconnecting sooner
+        // would be refused again. Jitter only adds to it.
+        if (
+          [429, 500, 502, 503, 504].includes(res.status) &&
+          !(err.retryAfter && err.retryAfter > MAX_RETRY_WAIT_S)
+        ) {
           failures += 1;
           if (failures >= 5) {
             throw err;
           }
-          await this.sleep(
+          await abortableSleep(
+            this.sleep,
             err.retryAfter
-              ? Math.min(err.retryAfter, MAX_RETRY_WAIT_S) * 1000
-              : Math.min(delay * 2 ** Math.min(failures, 4), 30_000)
+              ? (err.retryAfter + Math.random() * 0.25 * failures) * 1000
+              : Math.min(delay * 2 ** Math.min(failures, 4), 30_000),
+            o.signal
           );
+          if (o.signal?.aborted) {
+            return;
+          }
           continue;
         }
         throw err;
@@ -1773,8 +1877,22 @@ export class Apidly {
       let healthy = false;
       /** @type {Error | null} */
       let failure = null;
+      // After the headers there is no request timeout, so a half-open connection would hang forever: any chunk
+      // (heartbeats included) re-arms an idle timer, and `timeoutMs` of silence aborts the body so the catch below
+      // reconnects with Last-Event-ID.
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let idle;
+      const armIdle = () => {
+        clearTimeout(idle);
+        idle = setTimeout(
+          () =>
+            conn.abort(new Error(`The stream was silent for ${timeoutMs} ms.`)),
+          timeoutMs
+        );
+      };
       try {
-        for await (const ev of sseEvents(res.body)) {
+        armIdle();
+        for await (const ev of sseEvents(res.body, armIdle)) {
           if (ev.id) {
             lastId = ev.id;
           }
@@ -1828,13 +1946,17 @@ export class Apidly {
           { cause }
         );
       } finally {
+        clearTimeout(idle);
         unlink();
       }
       if (o.signal?.aborted) {
         return;
       }
       if (healthy) {
-        await this.sleep(delay);
+        await abortableSleep(this.sleep, delay, o.signal);
+        if (o.signal?.aborted) {
+          return;
+        }
         continue;
       }
       failures += 1;
@@ -1846,7 +1968,14 @@ export class Apidly {
           )
         );
       }
-      await this.sleep(Math.min(delay * 2 ** Math.min(failures, 4), 30_000));
+      await abortableSleep(
+        this.sleep,
+        Math.min(delay * 2 ** Math.min(failures, 4), 30_000),
+        o.signal
+      );
+      if (o.signal?.aborted) {
+        return;
+      }
     }
   }
 
@@ -1909,7 +2038,14 @@ export class Apidly {
           throw cause;
         }
         if (n < attempts) {
-          await this.sleep(Math.min(500 * 2 ** (n - 1), 8000) * jitter());
+          await abortableSleep(
+            this.sleep,
+            Math.min(500 * 2 ** (n - 1), 8000) * jitter(),
+            opts.signal
+          );
+          if (opts.signal?.aborted) {
+            throw opts.signal.reason;
+          }
           continue;
         }
         const reason = /** @type {Error} */ (cause)?.message ?? String(cause);
@@ -1962,12 +2098,18 @@ export class Apidly {
           ? 0.5 * 2 ** (n - 1) * jitter()
           : err.retryAfter + Math.random() * 0.25 * n;
       // A `retry-after` longer than the longest wait is the caller's to honour: retrying sooner would be refused again.
+      // 409 `idempotency_in_progress`: an earlier attempt with the same key is still running on the server (it timed out
+      // here, not there); waiting its `retry-after` gets that attempt's answer instead of an error.
       if (
         n < attempts &&
-        [429, 500, 502, 503, 504].includes(res.status) &&
+        ([429, 500, 502, 503, 504].includes(res.status) ||
+          (res.status === 409 && err.code === "idempotency_in_progress")) &&
         wait <= MAX_RETRY_WAIT_S
       ) {
-        await this.sleep(wait * 1000);
+        await abortableSleep(this.sleep, wait * 1000, opts.signal);
+        if (opts.signal?.aborted) {
+          throw opts.signal.reason;
+        }
         continue;
       }
       throw err;

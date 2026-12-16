@@ -127,7 +127,12 @@ describe("get_spend_status", () => {
       level: "ok",
     });
     expect(d.organization.balanceUsd).toBe("$42.00");
-    expect(d.session).toEqual({ maxHourlyUsd: 1.5, writesAllowed: false });
+    expect(d.session).toEqual({
+      maxHourlyUsd: 1.5,
+      maxLaunches: null,
+      launchesLeft: null,
+      writesAllowed: false,
+    });
     expect(d.note).toContain(
       "once a limit is reached, new launches are refused"
     );

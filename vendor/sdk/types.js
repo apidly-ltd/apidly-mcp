@@ -57,8 +57,8 @@
  * @property {string} minUsd
  * @property {string} bonusMicros
  * @property {string} bonusUsd
- * @property {string} firstPaymentExtraMicros
- * @property {string} firstPaymentExtraUsd
+ * @property {string} [firstPaymentExtraMicros]
+ * @property {string} [firstPaymentExtraUsd]
  */
 
 /**
@@ -94,7 +94,7 @@
  * @property {string | null} templateId
  * @property {string} label
  * @property {string[]} tags your own tags (up to 10)
- * @property {string | null} [note] your free-text note (plain text, up to 2,000 characters); stored in Apidly only, never written to the server
+ * @property {string | null} note your free-text note (plain text, up to 2,000 characters); stored in Apidly only, never written to the server
  * @property {ServerStatus} status
  * @property {"on_demand" | "interruptible"} pricing
  * @property {string | null} statusMessage
@@ -105,39 +105,39 @@
  * @property {number} ramGb
  * @property {number} diskGb
  * @property {string | null} region English country name ("South Korea"), "Unknown region" when unreadable
- * @property {string | null} [regionCode] ISO 3166-1 alpha-2 country code of `region`
- * @property {Continent | null} [continent] continent of `regionCode`
+ * @property {string | null} regionCode ISO 3166-1 alpha-2 country code of `region`
+ * @property {Continent | null} continent continent of `regionCode`
  * @property {"ssh" | "jupyter" | "app"} launchMode
- * @property {"container" | "vm"} [kind] `vm`: a full VM (a whole-OS image reached by SSH only: no portal, notebook or browser terminal)
+ * @property {"container" | "vm"} kind `vm`: a full VM (a whole-OS image reached by SSH only: no portal, notebook or browser terminal)
  * @property {string} hourlyPriceMicros
  * @property {string} hourlyPriceUsd
  * @property {string} storageHourlyMicros
  * @property {string} storageHourlyUsd
- * @property {string} [transferPriceMicrosPerGb] transfer price per GB locked on the request and the server; 20000 ($0.02) unless the configuration showed another price
- * @property {string} [transferPriceUsdPerGb]
+ * @property {string} transferPriceMicrosPerGb transfer price per GB locked on the request and the server; 20000 ($0.02) unless the configuration showed another price
+ * @property {string} transferPriceUsdPerGb
  * @property {string | null} startedAt
  * @property {string | null} stoppedAt
  * @property {string | null} destroyedAt
  * @property {string} createdAt
  * @property {Record<string, any> | null} connection only while the server is running
- * @property {{ n: number, of: number } | null} [launchAttempt] while a failed host is being replaced: attempt `n` of `of`
- * @property {ServerHardware | null} [hardware] hardware facts of the host, when known
- * @property {string | null} [reservedUntil] end of a running reserved term
+ * @property {{ n: number, of: number } | null} launchAttempt while a failed host is being replaced: attempt `n` of `of`
+ * @property {ServerHardware | null} hardware hardware facts of the host, when known
+ * @property {string | null} reservedUntil end of a running reserved term
  * @property {true} [autoExtend] present only while "move me automatically" is on
  * @property {true} [keepOnStartError] present only while "never close this server automatically on start errors" is on
  * @property {RequestedSettings | null} [requested] `servers.get` only: what the server was requested with
- * @property {string | null} [maxHourlyPriceMicros] interruptible: the most charged per hour of compute; null on demand
- * @property {string | null} [maxHourlyPriceUsd]
- * @property {string | null} [interruptedAt]
- * @property {{ since: string } | null} [outage] Set while the server's host is offline, confirmed by repeated checks. Nothing is charged for the server from `since` on, its disk included, and it is not deleted for a zero balance, until the host is back. Null otherwise.
- * @property {{ from: string, to: string } | null} [lastOutage] The last such outage that ended within 30 days. You were not charged for this time. Null when there was none.
- * @property {ServerStatusReason | null} [statusReason] machine-readable reason (see `ServerStatusReason`)
- * @property {"balance" | "hold" | null} [suspendedReason] only while `suspended`: `balance` (add credit, then start) or `hold` (Apidly put it on hold; only support can lift it, a start is refused with 403 `instance_suspended`)
- * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} [startError] with `statusReason: start_crashed`: what stopped the app while starting
- * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} [startWarning] while running: a fatal start error the app printed, server kept running
- * @property {{ stage: "downloading_image" | "unpacking_image" | "finishing_setup", minutes?: number, elapsedMinutes?: number, percent: number | null, message: string } | null} [startProgress] progress of the current start step
- * @property {"finishing" | "unconfirmed" | null} [setupState] while running: `finishing` until the app is usable
- * @property {string | null} [availableUntil] when the host's availability period ends
+ * @property {string | null} maxHourlyPriceMicros interruptible: the most charged per hour of compute; null on demand
+ * @property {string | null} maxHourlyPriceUsd
+ * @property {string | null} interruptedAt
+ * @property {{ since: string } | null} outage Set while the server's host is offline, confirmed by repeated checks. Nothing is charged for the server from `since` on, its disk included, and it is not deleted for a zero balance, until the host is back. Null otherwise.
+ * @property {{ from: string, to: string } | null} lastOutage The last such outage that ended within 30 days. You were not charged for this time. Null when there was none.
+ * @property {ServerStatusReason | null} statusReason machine-readable reason (see `ServerStatusReason`)
+ * @property {"balance" | "hold" | null} suspendedReason only while `suspended`: `balance` (add credit, then start) or `hold` (Apidly put it on hold; only support can lift it, a start is refused with 403 `instance_suspended`)
+ * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} startError with `statusReason: start_crashed`: what stopped the app while starting
+ * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format" | null} startWarning while running: a fatal start error the app printed, server kept running
+ * @property {{ stage: "downloading_image" | "unpacking_image" | "finishing_setup", minutes?: number, elapsedMinutes?: number, percent: number | null, message: string } | null} startProgress progress of the current start step
+ * @property {"finishing" | "unconfirmed" | null} setupState while running: `finishing` until the app is usable
+ * @property {string | null} availableUntil when the host's availability period ends
  * @property {MetricSample | null} [metrics] `servers.get` only: latest utilisation reading
  */
 
@@ -167,7 +167,7 @@
  * @property {null} diskName deprecated: always null
  * @property {string | null} driverVersion
  * @property {number | null} gpuMemBwGBs
- * @property {"datacenter" | "independent" | null} hosting
+ * @property {"enhanced" | "standard" | null} hosting infrastructure tier
  * @property {number | null} netDownMbps inbound bandwidth in Mbps, rounded (approximate)
  * @property {number | null} netUpMbps outbound bandwidth in Mbps, rounded (approximate)
  * @property {"na" | "eu" | "ap" | "other" | null} regionGroup
@@ -189,6 +189,14 @@
  */
 
 /**
+ * What a launch answer (`servers.create`, `servers.clone`, `deployments.launchAgain`) carries while the request waits
+ * for Apidly's review (HTTP 202): words to show the person and a docs link. Absent otherwise.
+ * @typedef {object} ReviewNotice
+ * @property {string} message
+ * @property {string} docs
+ */
+
+/**
  * @typedef {object} Deployment
  * @property {string} id
  * @property {string} planId
@@ -200,15 +208,16 @@
  * @property {string[]} envKeys
  * @property {DeploymentStatus} status
  * @property {string | null} reason
+ * @property {"verification" | "payment_risk" | "usage_policy" | "capacity" | "info_needed" | "other" | null} [declineCategory] a `rejected` request only, when staff picked a category; `reason` is then the staff note alone
  * @property {string} hourlyPriceMicros
  * @property {string} hourlyPriceUsd
  * @property {"on_demand" | "interruptible"} pricing
- * @property {string[]} [fallbackPlanIds] plans also accepted, tried in order
+ * @property {string[]} fallbackPlanIds plans also accepted, tried in order
  * @property {Alternative[]} [alternatives] a failed request only: in-stock plans like it, cheapest first
- * @property {boolean} [allowSelfStop]
+ * @property {boolean} allowSelfStop
  * @property {string | null} instanceId same value as `serverId`
- * @property {string | null} [serverId] the server this request became (`servers.get`); null until `active`
- * @property {RequestedSettings} [requested] what the request was made with
+ * @property {string | null} serverId the server this request became (`servers.get`); null until `active`
+ * @property {RequestedSettings} requested what the request was made with
  * @property {string | null} decidedAt
  * @property {string} createdAt
  * @property {"gpu_unsupported" | "out_of_memory" | "model_auth" | "model_not_found" | "port_in_use" | "exec_format"} [startError] with `reason: start_crashed` only
@@ -218,8 +227,8 @@
  * @property {number | null} [chargedSeconds]
  * @property {string} [refundedMicros]
  * @property {string} [refundedUsd]
- * @property {string} [storageHourlyMicros] locked storage price per hour
- * @property {string} [storageHourlyUsd]
+ * @property {string} storageHourlyMicros locked storage price per hour
+ * @property {string} storageHourlyUsd
  */
 
 /**
@@ -237,30 +246,30 @@
  * @property {string} hourlyPriceUsd
  * @property {string} storageHourlyMicrosPerGb
  * @property {string} storageHourlyUsdPerGb
- * @property {string} [transferPriceMicrosPerGb] price per GB of data transfer beyond the included amount for this configuration; 20000 ($0.02) unless it shows another price
- * @property {string} [transferPriceUsdPerGb]
+ * @property {string} transferPriceMicrosPerGb price per GB of data transfer beyond the included amount for this configuration; 20000 ($0.02) unless it shows another price
+ * @property {string} transferPriceUsdPerGb
  * @property {Availability} availability
- * @property {[number, number, string, number][]} [variants] `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting tier 1 or 0; hosts a band (1, 2, 5, 10, 20, 50... meaning that many or more)
- * @property {number[] | null} [fx] what the plan's hosts can offer (see the API reference for `Plan.fx`)
- * @property {number | null} [performanceIndex] Apidly performance index: one GPU of the reference model = 100
- * @property {number | null} [perf] deprecated name of `performanceIndex` (same value)
- * @property {number | null} [endsSoon] about how many hosts (a band like `variants`) have a availability period that ends within 30 days
- * @property {string | null} [earliestEndAt]
- * @property {string | null} [interruptibleHourlyPriceMicros]
- * @property {string | null} [monthlyPriceMicros]
- * @property {string | null} [monthlyPriceUsd]
- * @property {"standard" | "performance" | "enterprise"} [tier]
- * @property {boolean} [featured]
- * @property {number} [sort]
- * @property {string | null} [priceSyncedAt]
- * @property {string | null} [interruptibleHourlyPriceUsd]
+ * @property {[number, number, string, number][]} variants `[region, hosting, hourlyPriceMicros, machines]` options: region 0 North America, 1 Europe, 2 Asia-Pacific, 3 anywhere else; hosting tier 1 or 0; hosts a band (1, 2, 5, 10, 20, 50... meaning that many or more)
+ * @property {number[] | null} fx what the plan's hosts can offer (see the API reference for `Plan.fx`)
+ * @property {number | null} performanceIndex Apidly performance index: one GPU of the reference model = 100
+ * @property {number | null} perf deprecated name of `performanceIndex` (same value)
+ * @property {number | null} endsSoon about how many hosts (a band like `variants`) have a availability period that ends within 30 days
+ * @property {string | null} earliestEndAt
+ * @property {string | null} interruptibleHourlyPriceMicros
+ * @property {string | null} monthlyPriceMicros
+ * @property {string | null} monthlyPriceUsd
+ * @property {"standard" | "performance" | "enterprise"} tier
+ * @property {boolean} featured
+ * @property {number} sort
+ * @property {string | null} priceSyncedAt
+ * @property {string | null} interruptibleHourlyPriceUsd
  */
 
 /**
  * Hardware requirements of a launch (`ServerCreateRequest.constraints`, an endpoint's `constraints`); unknown keys are refused.
  * @typedef {object} LaunchConstraints
  * @property {"na" | "eu" | "ap" | "other"} [region]
- * @property {"datacenter" | "independent"} [hosting]
+ * @property {"enhanced" | "standard"} [hosting] infrastructure tier
  * @property {"high"} [reliability]
  * @property {number} [minCpuCores] 1 to 512
  * @property {number} [minRamGb] 1 to 4096
@@ -283,7 +292,7 @@
  * @property {number} [minDownMbps]
  * @property {number} [minCpuCores]
  * @property {number} [minCudaMajor]
- * @property {"datacenter" | "independent"} [hosting]
+ * @property {"enhanced" | "standard"} [hosting] infrastructure tier
  * @property {"high"} [reliability]
  * @property {"na" | "eu" | "ap" | "other"} [region]
  * @property {number} [minUpMbps]
@@ -304,27 +313,27 @@
  * @property {string} image
  * @property {string | null} tag
  * @property {"ssh" | "jupyter" | "app"} launchMode
- * @property {"container" | "vm"} [kind] `vm`: a full VM from one of our whole-OS images (`image` is its key; SSH only)
+ * @property {"container" | "vm"} kind `vm`: a full VM from one of our whole-OS images (`image` is its key; SSH only)
  * @property {Record<string, string>} env
  * @property {{ port: number, protocol: "tcp" | "udp", label?: string }[]} ports
  * @property {number} defaultDiskGb
  * @property {number} minVramGb
- * @property {number | null} [recommendedVramGb]
- * @property {TemplateConstraints} [constraints] stored hardware needs; `{}` = none
- * @property {boolean} [latestCudaTag]
+ * @property {number | null} recommendedVramGb
+ * @property {TemplateConstraints} constraints stored hardware needs; `{}` = none
+ * @property {boolean} latestCudaTag
  * @property {boolean} custom
- * @property {string | null} [args] container arguments (own templates)
- * @property {string} [description]
- * @property {string[]} [secretEnvKeys] names of secret variables
- * @property {string | null} [registryId]
- * @property {number | null} [firstBootMinutes]
- * @property {number} [revision]
- * @property {string | null} [startScript] script run after each start; own templates only
- * @property {string | null} [onStart] deprecated name of `startScript` (same value), answered until 2027-05-31
- * @property {number | null} [appPort]
- * @property {{ api: "http" | "openai" | "tgi", healthPath: string, port: number } | null} [inference]
- * @property {number} [sort]
- * @property {string} [createdAt]
+ * @property {string | null} args container arguments (own templates)
+ * @property {string} description
+ * @property {string[]} secretEnvKeys names of secret variables
+ * @property {string | null} registryId
+ * @property {number | null} firstBootMinutes
+ * @property {number} revision
+ * @property {string | null} startScript script run after each start; own templates only
+ * @property {string | null} onStart deprecated name of `startScript` (same value), answered until 2027-05-31
+ * @property {number | null} appPort
+ * @property {{ api: "http" | "openai" | "tgi", healthPath: string, port: number } | null} inference
+ * @property {number} sort
+ * @property {string} createdAt
  */
 
 /**
@@ -332,13 +341,13 @@
  * @property {string} id
  * @property {string} templateId
  * @property {string} token 128 random bits as hex; the public page is /t/{token}
- * @property {string | null} [displayName]
- * @property {boolean} [includeStartScript]
- * @property {string | null} [expiresAt]
+ * @property {string | null} displayName
+ * @property {boolean} includeStartScript
+ * @property {string | null} expiresAt
  * @property {"active" | "revoked" | "disabled" | "expired"} status
- * @property {number} [viewCount]
- * @property {number} [importCount]
- * @property {string} [createdAt]
+ * @property {number} viewCount
+ * @property {number} importCount
+ * @property {string} createdAt
  */
 
 /**
@@ -466,17 +475,17 @@
  * @property {string} storageMicros
  * @property {string} totalMicros
  * @property {string} totalUsd
- * @property {string} [transferMicros] data transfer above the included amount (kind `transfer`; 0 when nothing was charged)
- * @property {string} [transferUsd] the same in US dollars
- * @property {number|null} [transferTenths] tenths of a GB behind the transfer charge (10 = 1 GB)
- * @property {string[]} [tags]
- * @property {string} [computeUsd]
- * @property {number} [computeSeconds]
- * @property {string} [storageUsd]
- * @property {number} [storageSeconds]
- * @property {string} [volumeMicros]
- * @property {string} [volumeUsd]
- * @property {number} [volumeSeconds]
+ * @property {string} transferMicros data transfer above the included amount (kind `transfer`; 0 when nothing was charged)
+ * @property {string} transferUsd the same in US dollars
+ * @property {number|null} transferTenths tenths of a GB behind the transfer charge (10 = 1 GB)
+ * @property {string[]} tags
+ * @property {string} computeUsd
+ * @property {number} computeSeconds
+ * @property {string} storageUsd
+ * @property {number} storageSeconds
+ * @property {string} volumeMicros
+ * @property {string} volumeUsd
+ * @property {number} volumeSeconds
  * @property {boolean} [isVolume]
  */
 
@@ -489,17 +498,16 @@
  * @typedef {object} Webhook
  * @property {string} id
  * @property {string} url
- * @property {"json" | "slack" | "discord" | "teams"} [format] `json`: signed envelope; a chat app: short message, no signature
+ * @property {"json" | "slack" | "discord" | "teams" | "gchat"} format `json`: signed envelope; a chat app: short message, no signature
  * @property {string} description
  * @property {WebhookEventType[]} events
  * @property {boolean} active
- * @property {string | null} [disabledReason]
- * @property {string} [secretHint] last characters of the signing secret
- * @property {number} [consecutiveFailures]
- * @property {string | null} [lastDeliveryAt]
- * @property {string | null} [lastSuccessAt]
- * @property {string} [createdAt]
- * @property {string} [secret] signing secret: only in the response that creates the endpoint
+ * @property {string | null} disabledReason
+ * @property {string} secretHint last characters of the signing secret
+ * @property {number} consecutiveFailures
+ * @property {string | null} lastDeliveryAt
+ * @property {string | null} lastSuccessAt
+ * @property {string} createdAt
  */
 
 /**
@@ -523,23 +531,41 @@
  * @typedef {object} Group
  * @property {string} id
  * @property {string} name
- * @property {string} [planId]
- * @property {string} [templateId]
- * @property {number} [diskGb]
- * @property {string[]} [sshKeyIds]
- * @property {string[]} [envKeys] names of the group's variables; values are never returned
- * @property {string | null} [maxHourlyPriceMicros] highest compute price per hour a server may launch at; null for no limit
- * @property {string | null} [maxHourlyPriceUsd]
- * @property {LaunchConstraints | null} [constraints] hardware requirements of every server the group launches; null for none
+ * @property {string} planId
+ * @property {string} templateId
+ * @property {number} diskGb
+ * @property {string[]} sshKeyIds
+ * @property {string[]} envKeys names of the group's variables; values are never returned
+ * @property {string | null} maxHourlyPriceMicros highest compute price per hour a server may launch at; null for no limit
+ * @property {string | null} maxHourlyPriceUsd
+ * @property {LaunchConstraints | null} constraints hardware requirements of every server the group launches; null for none
  * @property {number} desiredCount
- * @property {number | null} [minCount]
- * @property {number | null} [maxCount]
- * @property {"stop" | "destroy"} [scaleDown]
- * @property {Record<string, any> | null} [schedule]
- * @property {"active" | "paused"} [status]
- * @property {string | null} [pausedReason]
- * @property {string | null} [pausedAt]
- * @property {string} [createdAt]
+ * @property {number | null} minCount
+ * @property {number | null} maxCount
+ * @property {"stop" | "destroy"} scaleDown
+ * @property {Record<string, any> | null} schedule
+ * @property {"active" | "paused"} status
+ * @property {string | null} pausedReason
+ * @property {string | null} pausedAt
+ * @property {string} createdAt
+ */
+
+/**
+ * @typedef {object} GroupDistributedNode
+ * @property {string} id
+ * @property {string} label
+ * @property {string} status
+ * @property {string | null} host the server's address, null while it has none
+ * @property {number} rank `NODE_RANK`: 0 is the first server launched
+ * @property {Record<string, string>} env `common` plus this server's `NODE_RANK`; rank 0 may get 127.0.0.1 and the container port when the port is remapped
+ */
+
+/**
+ * @typedef {object} GroupDistributed environment for PyTorch distributed over a group's servers (`groups.get`)
+ * @property {Record<string, string>} common `MASTER_ADDR`, `MASTER_PORT`, `WORLD_SIZE`, `NNODES`; empty until the first server has an address
+ * @property {boolean} ready true once every server is running with an address; rank follows launch order, so read it again after a server is replaced
+ * @property {string | null} note why `ready` is false
+ * @property {GroupDistributedNode[]} nodes
  */
 
 /** @typedef {{ nextCursor: string | null }} Paged */
@@ -552,7 +578,7 @@
  * @property {number} [minRamGb]
  * @property {number} [minVcpus]
  * @property {"na" | "eu" | "ap" | "other"} [region]
- * @property {"datacenter" | "independent" | "any"} [hosting]
+ * @property {"enhanced" | "standard" | "any"} [hosting] infrastructure tier
  * @property {string | number} [maxPriceUsd] most per hour, for the cheapest option matching region and hosting
  * @property {string | number} [maxInterruptiblePriceUsd] most per hour of the interruptible price; plans without one never match
  * @property {number} [minPerfIndex] least Apidly performance index (reference GPU = 100)
@@ -580,11 +606,11 @@
  * @typedef {object} Invitation
  * @property {string} id
  * @property {string} email
- * @property {"owner" | "admin" | "member"} [role]
+ * @property {"owner" | "admin" | "member"} role
  * @property {string} roleKey `admin`, `member` or a custom role id
- * @property {string} [roleName]
+ * @property {string} roleName
  * @property {string} expiresAt
- * @property {string} [createdAt]
+ * @property {string} createdAt
  * @property {boolean} [expired]
  * @property {boolean} [mailSent]
  * @property {string | null} [customRoleId]
@@ -596,15 +622,15 @@
 /**
  * @typedef {object} MetricSample
  * @property {string} at
- * @property {number | null} [cpuUtilPct]
- * @property {number | null} [ramUsedMb]
- * @property {number | null} [ramTotalMb]
- * @property {number | null} [gpuUtilPct]
- * @property {number | null} [gpuMemUsedMb]
- * @property {number | null} [gpuMemTotalMb]
- * @property {number | null} [gpuTempC]
- * @property {number | null} [diskUsedPct]
- * @property {number | null} [diskTotalGb]
+ * @property {number | null} cpuUtilPct
+ * @property {number | null} ramUsedMb
+ * @property {number | null} ramTotalMb
+ * @property {number | null} gpuUtilPct
+ * @property {number | null} gpuMemUsedMb
+ * @property {number | null} gpuMemTotalMb
+ * @property {number | null} gpuTempC
+ * @property {number | null} diskUsedPct
+ * @property {number | null} diskTotalGb
  */
 
 /**
@@ -615,24 +641,24 @@
  * @property {boolean} current
  * @property {string} computeMicros
  * @property {string} storageMicros
- * @property {string} [transferMicros] data transfer above the included amount (kind `transfer`; 0 when nothing was charged)
- * @property {string} [transferUsd] the same in US dollars
+ * @property {string} transferMicros data transfer above the included amount (kind `transfer`; 0 when nothing was charged)
+ * @property {string} transferUsd the same in US dollars
  * @property {number|null} [transferTenths] tenths of a GB behind the transfer charge (10 = 1 GB)
  * @property {string} volumeMicros
  * @property {string} totalMicros
  * @property {string} totalUsd
- * @property {{ month: string, computeMicros: string, computeUsd: string, storageMicros: string, storageUsd: string, transferMicros: string, transferUsd: string, volumeMicros: string, volumeUsd: string, totalMicros: string, totalUsd: string }[]} [adjustments] usage of earlier months recorded after their statement was issued (included in the total)
+ * @property {{ month: string, computeMicros: string, computeUsd: string, storageMicros: string, storageUsd: string, transferMicros: string, transferUsd: string, volumeMicros: string, volumeUsd: string, totalMicros: string, totalUsd: string }[]} adjustments usage of earlier months recorded after their statement was issued (included in the total)
  * @property {string | null} openingBalanceMicros
  * @property {string | null} closingBalanceMicros
  * @property {{ type: string, amountMicros: string, amountUsd: string }[]} credits
  * @property {UsageRow[]} servers
  * @property {{ volumeId: string, name: string, sizeGb: number | null, hours: number, amountMicros: string, amountUsd: string }[]} volumes
  * @property {UsageRow[]} days
- * @property {string} [computeUsd]
- * @property {string} [storageUsd]
- * @property {string} [volumeUsd]
- * @property {string | null} [openingBalanceUsd]
- * @property {string | null} [closingBalanceUsd]
+ * @property {string} computeUsd
+ * @property {string} storageUsd
+ * @property {string} volumeUsd
+ * @property {string | null} openingBalanceUsd
+ * @property {string | null} closingBalanceUsd
  */
 /** @typedef {{ limit?: number, cursor?: string }} PageParams `limit` 1 to 200, default 50. */
 
@@ -709,19 +735,19 @@
  * @property {"on_demand" | "interruptible"} pricing
  * @property {string} hourlyPriceUsd compute per running hour (also `hourlyPriceMicros`)
  * @property {string} storageHourlyUsd disk per hour, while the server exists (also `storageHourlyMicros`)
- * @property {string} [transferPriceMicrosPerGb] transfer price per GB the request would lock; 20000 ($0.02) unless the configuration shows another price
- * @property {string} [transferPriceUsdPerGb]
+ * @property {string} transferPriceMicrosPerGb transfer price per GB the request would lock; 20000 ($0.02) unless the configuration shows another price
+ * @property {string} transferPriceUsdPerGb
  * @property {string} totalHourlyUsd compute plus disk per running hour (also `totalHourlyMicros`)
  * @property {string | null} consentHourlyUsd highest hourly total over the plan and its fallback plans; null without them
- * @property {string} balanceUsd prepaid balance now
- * @property {string} requiredBalanceUsd balance a launch needs (what runs per hour plus this server, at least $1)
+ * @property {string} [balanceUsd] prepaid balance now
+ * @property {string} [requiredBalanceUsd] balance a launch needs (what runs per hour plus this server, at least $1)
  * @property {{ code: string, message: string }[]} blockers why a real request would be refused today; empty when it would pass
  * @property {string} hourlyPriceMicros
  * @property {string} storageHourlyMicros
  * @property {string} totalHourlyMicros
  * @property {string | null} consentHourlyMicros
- * @property {string} balanceMicros
- * @property {string} requiredBalanceMicros
+ * @property {string} [balanceMicros]
+ * @property {string} [requiredBalanceMicros]
  */
 
 /**
@@ -745,6 +771,13 @@
  */
 
 /**
+ * @typedef {object} EndpointWarmupCheck check before traffic: a new worker takes requests only after it passes; a worker
+ * that fails is replaced (event `warmup_failed`; at most 3 workers per hour are failed, after that new workers join unchecked and `warmup_relaxed` is recorded). Either limit may be null (not checked).
+ * @property {number | null} minPerfRatio its reported benchmark score must reach this share (0.1-1) of its GPU plan's learned average
+ * @property {number | null} maxFirstResponseMs its first successful health answer must arrive within this many milliseconds (50-3000)
+ */
+
+/**
  * @typedef {object} EndpointInfo
  * @property {string} id
  * @property {string} name
@@ -752,13 +785,14 @@
  * @property {EndpointRollout | null} rollout
  * @property {number} rolloutMaxSurge most new workers started above the wanted count while a roll runs (1-5)
  * @property {boolean} autoRollback roll back by itself when a new worker fails its health check during an update (default false; send it on create or update)
+ * @property {EndpointWarmupCheck | null} warmupCheck check before traffic for new workers; null = off (send it on create or update)
  * @property {number | null} rateLimitPerMinute the endpoint's own proxy limit per minute, all keys together (1-1200); null = the platform limit of 1200 (send it on create or update)
  * @property {string | null} monthlySpendCapMicros cap per UTC month on the workers' charges; null = none. Left out on create: the platform's default cap for new endpoints, if any (`monthlySpendCapFromDefault` in the create answer); send `monthlySpendCapUsd: null` for no cap
  * @property {string | null} monthlySpendCapUsd
  * @property {boolean} resumeAtNewMonth paused by the monthly cap: resume by itself when a new UTC month starts below the cap (default false: stays paused; send it on create or update)
  * @property {boolean} releaseStoppedAtCap stopped endpoint at the monthly cap: release its stopped workers so their disks stop billing (default false; send it on create or update). `spendCap.afterCap` in `endpoints.get` shows what keeps charging after the cap
  * @property {Record<string, EndpointPlanPerf>} perfByPlan learned throughput per GPU plan id
- * @property {EndpointModelCache | null} [modelCache] model cache on each worker's disk, null = none (only while the platform offers it)
+ * @property {EndpointModelCache | null} modelCache model cache on each worker's disk, null = none (only while the platform offers it)
  */
 
 /**
@@ -802,7 +836,7 @@
  * @property {number} activeWorkers
  * @property {number} readyWorkers
  * @property {{ planId: string, name: string, gpuModel: string | null, gpuCount: number | null, hourlyPriceMicros: string | null, learnedPerf: EndpointPlanPerf | null }[]} plans in the order they are tried
- * @property {string | null} [maxPriceUsd]
+ * @property {string | null} maxPriceUsd
  */
 
 /**
@@ -954,48 +988,49 @@ export {};
  * @typedef {object} Endpoint
  * @property {string} id
  * @property {string} name
- * @property {string} [planId]
- * @property {string} [templateId]
- * @property {number} [diskGb]
- * @property {{ enabled: true, sizeGb: number, hfHome: string, path: string, reuse: "same_worker", hourlyPriceMicros?: string, hourlyPriceUsd?: string } | null} [modelCache]
- * @property {string[]} [envKeys]
- * @property {Record<string, any> | null} [constraints] Hardware needs passed to every worker request (same keys as a template's `constraints`); null = none.
+ * @property {string} planId
+ * @property {string} templateId
+ * @property {number} diskGb
+ * @property {{ enabled: true, sizeGb: number, hfHome: string, path: string, reuse: "same_worker", hourlyPriceMicros?: string, hourlyPriceUsd?: string } | null} modelCache
+ * @property {string[]} envKeys
+ * @property {Record<string, any> | null} constraints Hardware needs passed to every worker request (same keys as a template's `constraints`); null = none.
  * @property {"active" | "paused" | "stopped"} status
- * @property {string | null} [pausedReason] `manual`, `runway`, `failures`, `spend_cap` or `staff` (serverless was switched off for the organization; access coming back resumes it).
- * @property {string | null} [pausedAt]
- * @property {string | null} [lastRequestAt]
+ * @property {string | null} pausedReason `manual`, `runway`, `failures`, `spend_cap` or `staff` (serverless was switched off for the organization; access coming back resumes it).
+ * @property {string | null} pausedAt
+ * @property {string | null} lastRequestAt
  * @property {string} url Proxy base URL: append the worker path, e.g. `/v1/chat/completions`.
- * @property {number} [httpPort]
- * @property {string} [healthPath]
- * @property {"openai" | "tgi" | "http"} [apiKind]
- * @property {number} [minWorkers]
- * @property {number} [maxWorkers]
- * @property {number} [idleSeconds]
- * @property {number} [targetConcurrency]
- * @property {number} [startupSeconds]
- * @property {string} [coldStartNote]
- * @property {string | null} [maxHourlySpendMicros] Most all workers may cost together per hour; null = no cap, in micros: integer millionths of a US dollar, as a string.
- * @property {string | null} [maxHourlySpendUsd] The same amount as a decimal USD string with six places.
- * @property {string | null} [monthlySpendCapMicros] Cap on this UTC month's charges for the endpoint's workers, checked every minute; at the cap the endpoint pauses itself (`pausedReason: spend_cap`). Null = none., in micros: integer millionths of a US dollar, as a string.
- * @property {string | null} [monthlySpendCapUsd] The same amount as a decimal USD string with six places.
- * @property {boolean} [resumeAtNewMonth] Paused by the monthly cap: resume by itself when a new UTC month starts below the cap, with a mail to the owner (default false: stays paused). Other pause reasons are never resumed by this.
- * @property {boolean} [releaseStoppedAtCap] Stopped endpoint at the monthly cap: release its stopped workers so their disks stop billing (default false: they are kept and keep billing). See `spendCap.afterCap`.
- * @property {number} [desiredWorkers]
- * @property {number} [minWarmWorkers] Warm pool floor: stopped workers (disk billed only) kept to start first.
- * @property {number} [warmPercent] Warm pool as a percentage of the most workers ready in the last 24 hours (0-500).
- * @property {number} [desiredWarm]
- * @property {number} [maxQueueSeconds] Longest a request is held waiting for a ready worker before 503 (0-900, default 300). A single request is held for at most 240 seconds whatever this says.
- * @property {number} [targetQueueSeconds] Average wait above which another worker is started.
- * @property {string[]} [fallbackPlanIds]
- * @property {EndpointRollout | null} [rollout]
- * @property {number} [rolloutMaxSurge] Most new workers started above the wanted count while a rolling update runs (1-5, default 1).
- * @property {boolean} [autoRollback] When a worker on the new setup fails its health check during a rolling update, the update rolls back to the earlier setup by itself (event `update_auto_rollback`) instead of pausing. Default false.
- * @property {number | null} [rateLimitPerMinute] The endpoint's own proxy limit per minute, all keys together (1-1200); null = the platform limit of 1200.
- * @property {Record<string, EndpointPlanPerf>} [perfByPlan] Throughput learned from worker reports, per GPU plan id. Read-only; empty until workers report a benchmark score.
- * @property {"sync" | "kit"} [jobMode]
- * @property {number} [jobTimeoutSeconds]
- * @property {string} [openaiBaseUrl] OpenAI-style base URL for the official SDKs (forwards to the worker's /v1/...).
- * @property {string} [createdAt]
+ * @property {number} httpPort
+ * @property {string} healthPath
+ * @property {"openai" | "tgi" | "http"} apiKind
+ * @property {number} minWorkers
+ * @property {number} maxWorkers
+ * @property {number} idleSeconds
+ * @property {number} targetConcurrency
+ * @property {number} startupSeconds
+ * @property {string} coldStartNote
+ * @property {string | null} maxHourlySpendMicros Most all workers may cost together per hour; null = no cap, in micros: integer millionths of a US dollar, as a string.
+ * @property {string | null} maxHourlySpendUsd The same amount as a decimal USD string with six places.
+ * @property {string | null} monthlySpendCapMicros Cap on this UTC month's charges for the endpoint's workers, checked every minute; at the cap the endpoint pauses itself (`pausedReason: spend_cap`). Null = none., in micros: integer millionths of a US dollar, as a string.
+ * @property {string | null} monthlySpendCapUsd The same amount as a decimal USD string with six places.
+ * @property {boolean} resumeAtNewMonth Paused by the monthly cap: resume by itself when a new UTC month starts below the cap, with a mail to the owner (default false: stays paused). Other pause reasons are never resumed by this.
+ * @property {boolean} releaseStoppedAtCap Stopped endpoint at the monthly cap: release its stopped workers so their disks stop billing (default false: they are kept and keep billing). See `spendCap.afterCap`.
+ * @property {number} desiredWorkers
+ * @property {number} minWarmWorkers Warm pool floor: stopped workers (disk billed only) kept to start first.
+ * @property {number} warmPercent Warm pool as a percentage of the most workers ready in the last 24 hours (0-500).
+ * @property {number} desiredWarm
+ * @property {number} maxQueueSeconds Longest a request is held waiting for a ready worker before 503 (0-900, default 300). A single request is held for at most 240 seconds whatever this says.
+ * @property {number} targetQueueSeconds Average wait above which another worker is started.
+ * @property {string[]} fallbackPlanIds
+ * @property {EndpointRollout | null} rollout
+ * @property {number} rolloutMaxSurge Most new workers started above the wanted count while a rolling update runs (1-5, default 1).
+ * @property {boolean} autoRollback When a worker on the new setup fails its health check during a rolling update, the update rolls back to the earlier setup by itself (event `update_auto_rollback`) instead of pausing. Default false.
+ * @property {number | null} rateLimitPerMinute The endpoint's own proxy limit per minute, all keys together (1-1200); null = the platform limit of 1200.
+ * @property {EndpointWarmupCheck | null} warmupCheck
+ * @property {Record<string, EndpointPlanPerf>} perfByPlan Throughput learned from worker reports, per GPU plan id. Read-only; empty until workers report a benchmark score.
+ * @property {"sync" | "kit"} jobMode
+ * @property {number} jobTimeoutSeconds
+ * @property {string} openaiBaseUrl OpenAI-style base URL for the official SDKs (forwards to the worker's /v1/...).
+ * @property {string} createdAt
  * @property {number} [activeWorkers] `GET /endpoints` only: workers starting or running.
  * @property {number} [readyWorkers] `GET /endpoints` only: workers passing the health check.
  * @property {{ keyId: string, reached: boolean } | null} [keyLimit] `GET /endpoints` and `GET /endpoints/{id}` only: the API key the endpoint's usage counts toward and whether its monthly limit is reached (then no new worker starts).
@@ -1018,6 +1053,7 @@ export {};
  * @property {boolean} draining Being retired by a rolling update: no new requests, destroyed when idle.
  * @property {string | null} planId
  * @property {number | null} perf
+ * @property {"pending" | "passed" | "failed" | null} warmup Pre-traffic check (`warmupCheck`): `pending` while a new worker is held out of routing, `passed`, or `failed` (it is being replaced). Null when the worker was not checked.
  * @property {string} hourlyPriceMicros Compute plus disk per hour, in micros: integer millionths of a US dollar, as a string.
  * @property {string} hourlyPriceUsd The same amount as a decimal USD string with six places.
  * @property {string | null} startedAt
@@ -1059,56 +1095,76 @@ export {};
 /**
  * @typedef {object} EndpointJob
  * @property {string} id
- * @property {string} [endpointId]
+ * @property {string} endpointId
  * @property {"queued" | "running" | "succeeded" | "failed" | "cancelled" | "expired"} status
- * @property {"sync" | "kit"} [mode]
- * @property {string} [method]
+ * @property {"sync" | "kit"} mode
+ * @property {string} method
  * @property {string} path
- * @property {number} [requestBytes]
- * @property {number} [cost]
- * @property {number} [priority] Dispatch order within the endpoint (-10 to 10, default 0): higher first, oldest first within one priority.
- * @property {number} [queueTtlSeconds] Longest the job waits for a worker before it expires (60-3600, default 3600).
- * @property {number} [resultTtlSeconds] How long the finished job and its answer are kept (60-86400, default 86400).
- * @property {number} [timeoutSeconds]
- * @property {boolean} [webhook]
- * @property {boolean} [keepRequest] The request body is kept after the job ends (until the job is removed), so it can be retried.
- * @property {string | null} [retryOf] The job this one retries (`POST .../retry`), or null.
- * @property {boolean} [retryable] The job failed, was cancelled or expired and its request is still stored: `POST .../retry` sends it again.
- * @property {number} [attempts]
- * @property {string | null} [errorCode] `timeout`, `lost`, `no_worker`, `worker_lost`, `worker_stopped`, `result_too_large`, `dispatch_rejected`, `kit_missing`, `purged` (cancelled by `POST .../jobs/purge`), ...
- * @property {number | null} [resultStatus] HTTP status of the worker's answer.
- * @property {number | null} [resultBytes]
- * @property {any} [progress] Worker kit jobs only: the last value the handler reported with `req.progress(...)` (any JSON, at most 1000 bytes), or null.
- * @property {string} [createdAt]
- * @property {string | null} [startedAt]
- * @property {string | null} [finishedAt]
- * @property {string} [expiresAt]
+ * @property {number} requestBytes
+ * @property {number} cost
+ * @property {number} priority Dispatch order within the endpoint (-10 to 10, default 0): higher first, oldest first within one priority.
+ * @property {number} queueTtlSeconds Longest the job waits for a worker before it expires (60-3600, default 3600).
+ * @property {number} resultTtlSeconds How long the finished job and its answer are kept (60-86400, default 86400).
+ * @property {number} timeoutSeconds
+ * @property {boolean} webhook
+ * @property {boolean} keepRequest The request body is kept after the job ends (until the job is removed), so it can be retried.
+ * @property {string | null} retryOf The job this one retries (`POST .../retry`), or null.
+ * @property {boolean} retryable The job failed, was cancelled or expired and its request is still stored: `POST .../retry` sends it again.
+ * @property {number} attempts
+ * @property {string | null} errorCode `timeout`, `lost`, `no_worker`, `worker_lost`, `worker_stopped`, `result_too_large`, `dispatch_rejected`, `kit_missing`, `purged` (cancelled by `POST .../jobs/purge`), ...
+ * @property {number | null} resultStatus HTTP status of the worker's answer.
+ * @property {number | null} resultBytes
+ * @property {any} progress Worker kit jobs only: the last value the handler reported with `req.progress(...)` (any JSON, at most 1000 bytes), or null.
+ * @property {string} createdAt
+ * @property {string | null} startedAt
+ * @property {string | null} finishedAt
+ * @property {string} expiresAt
  */
 
 /**
  * @typedef {object} FunctionDeployment
  * @property {string} id
  * @property {string} name The name callers address the function by.
- * @property {string | null} [tag] Free label the list can be filtered by.
+ * @property {string | null} tag Free label the list can be filtered by.
  * @property {number} version Raised by every deploy of the same name.
  * @property {string} endpointId The serverless endpoint that runs it (its workers, scaling and bill).
- * @property {string} [entry] Module the workers import.
- * @property {string} [attr] The function's name inside that module.
- * @property {string[]} [files] The source files of the package (the source itself is never returned).
- * @property {string[]} [requirements]
- * @property {string} [packageHash]
- * @property {string[]} [gpu] GPU names asked for, in order of preference.
- * @property {string | null} [planId]
- * @property {number} [ttlSeconds] Idle time-to-live: a worker with no call for this long is released.
- * @property {number} [timeoutSeconds] Longest one call may run.
- * @property {number | null} [maxWorkers]
- * @property {number | null} [concurrency] Calls one worker runs at once before another starts.
- * @property {string} [status]
- * @property {string | null} [pausedReason]
- * @property {number} [desiredWorkers] Workers the autoscaler wants now (0 once idle past the time-to-live).
- * @property {string | null} [lastCallAt]
- * @property {string} [createdAt]
- * @property {string} [updatedAt]
+ * @property {string} entry Module the workers import.
+ * @property {string} attr The function's name inside that module.
+ * @property {string[]} files The source files of the package (the source itself is never returned).
+ * @property {string[]} requirements
+ * @property {string} packageHash
+ * @property {string[]} gpu GPU names asked for, in order of preference.
+ * @property {string | null} planId
+ * @property {number} ttlSeconds Idle time-to-live: a worker with no call for this long is released.
+ * @property {number} timeoutSeconds Longest one call may run.
+ * @property {number | null} maxWorkers
+ * @property {number | null} concurrency Calls one worker runs at once before another starts.
+ * @property {string} status
+ * @property {string | null} pausedReason
+ * @property {number} desiredWorkers Workers the autoscaler wants now (0 once idle past the time-to-live).
+ * @property {string | null} lastCallAt
+ * @property {"setup_failed" | "context_failed" | null} loadError Set while every running worker reports it could not load the function (installing the requirements or importing the module failed: `setup_failed`; the load-once context failed: `context_failed`). New calls then answer 409 `function_load_failed`; the logs have the error.
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ */
+
+/**
+ * @typedef {object} FunctionVersion
+ * @property {number} version Raised by every deploy and every roll back.
+ * @property {boolean} active True for the version the function runs now.
+ * @property {string} createdAt
+ * @property {{ userId: string | null, apiKeyId: string | null, apiKeyName: string | null }} deployedBy
+ * @property {"deploy" | "rollback"} source
+ * @property {number | null} rolledBackFrom For a roll back, the version whose package it restored.
+ * @property {string} packageHash Fingerprint of the package: equal hashes are equal code.
+ * @property {string | null} tag
+ * @property {string} entry
+ * @property {string} attr
+ * @property {string[]} files
+ * @property {string[]} requirements
+ * @property {string[]} gpu
+ * @property {number} ttlSeconds
+ * @property {number} timeoutSeconds
  */
 
 /**
@@ -1121,7 +1177,7 @@ export {};
  * @property {string[]} [requirements] pip packages with optional versions, such as `numpy>=1.26`.
  * @property {string | string[]} [gpu] A GPU name such as `RTX 4090`, or up to three in order of preference.
  * @property {number} [ttlSeconds] 60-86400, default 300.
- * @property {number} [timeoutSeconds] 1-3600, default 300.
+ * @property {number} [timeoutSeconds] 10-3600, default 300.
  * @property {number} [maxWorkers] 1-20, default 1.
  * @property {number} [concurrency] 1-64, default 1.
  * @property {number} [diskGb] 10-500, default 40.
@@ -1133,13 +1189,13 @@ export {};
  * @property {string} id
  * @property {string} function
  * @property {"queued" | "running" | "succeeded" | "failed" | "cancelled" | "expired"} status
- * @property {string | null} [errorCode] A platform reason the call did not complete: `timeout`, `no_worker`, `worker_lost`, ...
- * @property {any} [progress]
- * @property {string} [createdAt]
- * @property {string | null} [startedAt]
- * @property {string | null} [finishedAt]
- * @property {any} [value] What the function returned (any JSON), once the call succeeded.
- * @property {{ type: string, message: string, traceback: string } | null} [error]
+ * @property {string | null} errorCode A platform reason the call did not complete: `timeout`, `no_worker`, `worker_lost`, ...
+ * @property {any} progress
+ * @property {string} createdAt
+ * @property {string | null} startedAt
+ * @property {string | null} finishedAt
+ * @property {any} value What the function returned (any JSON), once the call succeeded.
+ * @property {{ type: string, message: string, traceback: string } | null} error
  */
 
 /**
@@ -1148,18 +1204,18 @@ export {};
  * @property {string} name
  * @property {number} sizeGb
  * @property {string} status `available`, `in_use`, ...
- * @property {string | null} [instanceId] The server it is mounted on.
- * @property {string} [region] Country of the host the volume lives on: English country name, as `Server.region` ("Unknown region" when it could not be read).
- * @property {string | null} [regionCode] ISO 3166-1 alpha-2 country code, null when unknown.
- * @property {string | null} [planId] The GPU plan the volume was created for (it lives on a host that offered it). Null for an older volume placed by region only.
- * @property {string} [hourlyPriceMicros] Price per hour, in micros: integer millionths of a US dollar, as a string.
- * @property {string} [hourlyPriceUsd] The same amount as a decimal USD string with six places.
- * @property {string | null} [scheduledDeletionAt]
- * @property {{ reason: "offline" | "missing", since: string } | null} [outage] Set while the volume cannot be reached. Confirmed by repeated checks. The volume is not charged from `since` on, and is not deleted for lack of balance, until it is back. Null otherwise.
- * @property {{ reason: "offline" | "missing", from: string, to: string } | null} [lastOutage] The last such outage that ended within 30 days. You were not charged for this time, or the charge was credited to your balance. Null when there was none.
- * @property {boolean} [attachable]
- * @property {boolean} [legacy]
- * @property {string} [createdAt]
+ * @property {string | null} instanceId The server it is mounted on.
+ * @property {string | null} region Country of the host the volume lives on: English country name, as `Server.region` ("Unknown region" when it could not be read, null when no location is stored).
+ * @property {string | null} regionCode ISO 3166-1 alpha-2 country code, null when unknown.
+ * @property {string | null} planId The GPU plan the volume was created for (it lives on a host that offered it). Null for an older volume placed by region only.
+ * @property {string} hourlyPriceMicros Price per hour, in micros: integer millionths of a US dollar, as a string.
+ * @property {string} hourlyPriceUsd The same amount as a decimal USD string with six places.
+ * @property {string | null} scheduledDeletionAt
+ * @property {{ reason: "offline" | "missing", since: string } | null} outage Set while the volume cannot be reached. Confirmed by repeated checks. The volume is not charged from `since` on, and is not deleted for lack of balance, until it is back. Null otherwise.
+ * @property {{ reason: "offline" | "missing", from: string, to: string } | null} lastOutage The last such outage that ended within 30 days. You were not charged for this time, or the charge was credited to your balance. Null when there was none.
+ * @property {boolean} attachable
+ * @property {boolean} legacy
+ * @property {string} createdAt
  */
 
 /**
@@ -1167,18 +1223,18 @@ export {};
  * @property {string} id
  * @property {"copy" | "backup" | "restore" | "import"} kind `import`: a volume filled by `POST /volumes/{id}/import` (`srcPath` is the source without any query string, `dstPath` the volume and folder).
  * @property {"running" | "verifying" | "completed" | "failed" | "cancelled" | "unverified"} status
- * @property {string | null} [srcInstanceId]
- * @property {string | null} [dstInstanceId]
- * @property {string | null} [srcPath]
- * @property {string | null} [dstPath]
- * @property {string | null} [connectionId]
- * @property {boolean} [scheduled]
- * @property {number | null} [percent]
- * @property {"copying" | "checking" | null} [phase] While running: copying, then checking the copy.
- * @property {string | null} [reason] For `unverified`: why the copy could not be confirmed.
- * @property {string | null} [message]
- * @property {string} [createdAt]
- * @property {string | null} [finishedAt]
+ * @property {string | null} srcInstanceId
+ * @property {string | null} dstInstanceId
+ * @property {string | null} srcPath
+ * @property {string | null} dstPath
+ * @property {string | null} connectionId
+ * @property {boolean} scheduled
+ * @property {number | null} percent
+ * @property {"copying" | "checking" | null} phase While running: copying, then checking the copy.
+ * @property {string | null} reason For `unverified`: why the copy could not be confirmed.
+ * @property {string | null} message
+ * @property {string} createdAt
+ * @property {string | null} finishedAt
  */
 
 /**
@@ -1281,18 +1337,18 @@ export {};
  * @property {string} name
  * @property {string} prefix
  * @property {"read" | "servers" | "full"} scope
- * @property {string | null} [expiresAt]
- * @property {string[]} [allowedCidrs] IP allowlist (CIDR blocks or single addresses, at most 20). Empty: calls are accepted from any address.
- * @property {string[] | null} [permissions]
- * @property {string | null} [endpointId] Set when the key is bound to one serverless endpoint: it can only invoke that endpoint and answers 403 or 404 everywhere else.
- * @property {string | null} [lastUsedAt]
- * @property {string | null} [lastUsedNetwork] Network of the last call, truncated for privacy: the /24 of an IPv4 address (`203.0.113.0/24`) or the /48 of an IPv6 address. Updated at most once a minute, with `lastUsedAt`; never the full address.
- * @property {number} [callCount] Approximate number of calls made with the key. Counted with the once-a-minute `lastUsedAt` update, so the last minute's calls may be missing and a few may be lost; a lower bound, not a bill.
+ * @property {string | null} expiresAt
+ * @property {string[]} allowedCidrs IP allowlist (CIDR blocks or single addresses, at most 20). Empty: calls are accepted from any address.
+ * @property {string[] | null} permissions
+ * @property {string | null} endpointId Set when the key is bound to one serverless endpoint: it can only invoke that endpoint and answers 403 or 404 everywhere else.
+ * @property {string | null} lastUsedAt
+ * @property {string | null} lastUsedNetwork Network of the last call, truncated for privacy: the /24 of an IPv4 address (`203.0.113.0/24`) or the /48 of an IPv6 address. Updated at most once a minute, with `lastUsedAt`; never the full address.
+ * @property {number} callCount Approximate number of calls made with the key. Counted with the once-a-minute `lastUsedAt` update, so the last minute's calls may be missing and a few may be lost; a lower bound, not a bill.
  * @property {string | null} [monthlyLimitMicros] Monthly spending limit of the key; null when none. At the limit, new launches, starts and volume creates with this key answer 403 `key_limit_reached`; servers already running are not stopped and volumes are not deleted, in micros: integer millionths of a US dollar, as a string.
  * @property {string | null} [monthlyLimitUsd] The same amount as a decimal USD string with six places.
  * @property {string} [monthToDateMicros] This UTC month's usage of the servers and endpoints launched with this key and the storage of volumes created with it, in micros: integer millionths of a US dollar, as a string.
  * @property {string} [monthToDateUsd] The same amount as a decimal USD string with six places.
- * @property {string} [createdAt]
+ * @property {string} createdAt
  */
 
 /**
@@ -1301,29 +1357,29 @@ export {};
  * @property {string} name
  * @property {string} prefix
  * @property {"read" | "servers" | "full"} scope
- * @property {string | null} [expiresAt]
- * @property {string[]} [allowedCidrs]
- * @property {string[] | null} [permissions]
- * @property {string | null} [endpointId] The endpoint the key is bound to, or null.
+ * @property {string | null} expiresAt
+ * @property {string[]} allowedCidrs
+ * @property {string[] | null} permissions
+ * @property {string | null} endpointId The endpoint the key is bound to, or null.
  * @property {string | null} [monthlyLimitMicros] Monthly spending limit; null when none, in micros: integer millionths of a US dollar, as a string.
  * @property {string | null} [monthlyLimitUsd] The same amount as a decimal USD string with six places.
- * @property {string} [createdAt]
+ * @property {string} createdAt
  * @property {string} key The full key. Shown once, never retrievable again.
  */
 
 /**
  * @typedef {object} Budget
- * @property {string | null} [monthlyBudgetMicros] Monthly budget; null when none, in micros: integer millionths of a US dollar, as a string.
- * @property {string | null} [monthlyBudgetUsd] The same amount as a decimal USD string with six places.
- * @property {number[]} [alertThresholds]
+ * @property {string | null} monthlyBudgetMicros Monthly budget; null when none, in micros: integer millionths of a US dollar, as a string.
+ * @property {string | null} monthlyBudgetUsd The same amount as a decimal USD string with six places.
+ * @property {number[]} alertThresholds
  * @property {boolean} hardStop Whether servers are stopped when spending reaches the budget; spending is checked every minute, so a month can end a few minutes of usage above it.
- * @property {string | null} [lowBalanceThresholdMicros] Low-balance warning level; null = default, in micros: integer millionths of a US dollar, as a string.
- * @property {string | null} [lowBalanceThresholdUsd] The same amount as a decimal USD string with six places.
+ * @property {string | null} lowBalanceThresholdMicros Low-balance warning level; null = default, in micros: integer millionths of a US dollar, as a string.
+ * @property {string | null} lowBalanceThresholdUsd The same amount as a decimal USD string with six places.
  * @property {"none" | "ok" | "warn" | "critical" | "reached"} level
  * @property {string} month UTC month, YYYY-MM.
  * @property {number} percent
- * @property {string} [spentMicros] Spent this month, in micros: integer millionths of a US dollar, as a string.
- * @property {string} [spentUsd] The same amount as a decimal USD string with six places.
+ * @property {string} spentMicros Spent this month, in micros: integer millionths of a US dollar, as a string.
+ * @property {string} spentUsd The same amount as a decimal USD string with six places.
  * @property {({ userId: string | null, name: string | null, email: string | null, spentMicros: string, spentUsd: string, servers: number })[] | null} [members] Spend per member; owners only, otherwise null.
  */
 
@@ -1343,11 +1399,11 @@ export {};
 /**
  * @typedef {object} NotificationCategory
  * @property {string} id
- * @property {boolean} [forcedMail]
- * @property {{ value: boolean } | null} [email]
- * @property {{ value: boolean } | null} [inApp]
- * @property {{ value: boolean } | null} [webhook]
- * @property {string[]} [webhookEvents]
+ * @property {boolean} forcedMail
+ * @property {{ value: boolean } | null} email
+ * @property {{ value: boolean } | null} inApp
+ * @property {{ value: boolean } | null} webhook
+ * @property {string[]} webhookEvents
  */
 
 /**
@@ -1356,9 +1412,9 @@ export {};
  * @property {string} at
  * @property {"signIn" | "team" | "keys" | "servers" | "billing" | "settings"} category
  * @property {string} action
- * @property {{ kind: string, label: string }} [actor]
- * @property {string | null} [ip] Masked to the /24 unless the key's creator is the owner.
- * @property {Record<string, any>} [params]
+ * @property {{ kind: string, label: string }} actor
+ * @property {string | null} ip Masked to the /24 unless the key's creator is the owner.
+ * @property {Record<string, any>} params
  */
 
 /**
@@ -1377,19 +1433,15 @@ export {};
 /**
  * @typedef {object} PlanHistory
  * @property {string} planId
- * @property {({ day: string, priceMicros: string, priceUsd: string, interruptibleMicros: string | null, interruptibleUsd: string | null, bidMicros?: string | null, bidUsd?: string | null, availability: "available" | "limited" | "unavailable" } | null)[]} days
- * @property {string | null} [minMicros] Lowest on-demand hourly price observed, in micros: integer millionths of a US dollar, as a string.
- * @property {string | null} [minUsd] The same amount as a decimal USD string with six places.
- * @property {string | null} [maxMicros] Highest on-demand hourly price observed, in micros: integer millionths of a US dollar, as a string.
- * @property {string | null} [maxUsd] The same amount as a decimal USD string with six places.
- * @property {string | null} [interruptibleMinMicros] Lowest interruptible hourly price observed, in micros, as a string; null when interruptible was never offered in the window.
- * @property {string | null} [interruptibleMinUsd] The same amount as a decimal USD string with six places.
- * @property {string | null} [interruptibleMaxMicros] Highest interruptible hourly price observed, in micros, as a string.
- * @property {string | null} [interruptibleMaxUsd] The same amount as a decimal USD string with six places.
- * @property {string | null} [bidMinMicros] Deprecated name of `interruptibleMinMicros` (same value), answered until 2027-05-31.
- * @property {string | null} [bidMinUsd] Deprecated name of `interruptibleMinUsd`.
- * @property {string | null} [bidMaxMicros] Deprecated name of `interruptibleMaxMicros`.
- * @property {string | null} [bidMaxUsd] Deprecated name of `interruptibleMaxUsd`.
+ * @property {({ day: string, priceMicros: string, priceUsd: string, interruptibleMicros: string | null, interruptibleUsd: string | null, availability: "available" | "limited" | "unavailable" } | null)[]} days
+ * @property {string | null} minMicros Lowest on-demand hourly price observed, in micros: integer millionths of a US dollar, as a string.
+ * @property {string | null} minUsd The same amount as a decimal USD string with six places.
+ * @property {string | null} maxMicros Highest on-demand hourly price observed, in micros: integer millionths of a US dollar, as a string.
+ * @property {string | null} maxUsd The same amount as a decimal USD string with six places.
+ * @property {string | null} interruptibleMinMicros Lowest interruptible hourly price observed, in micros, as a string; null when interruptible was never offered in the window.
+ * @property {string | null} interruptibleMinUsd The same amount as a decimal USD string with six places.
+ * @property {string | null} interruptibleMaxMicros Highest interruptible hourly price observed, in micros, as a string.
+ * @property {string | null} interruptibleMaxUsd The same amount as a decimal USD string with six places.
  * @property {number} observedDays
  */
 

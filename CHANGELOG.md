@@ -5,6 +5,7 @@ Release notes for every published build are also on https://apidly.com/changelog
 
 ## [Unreleased]
 
+- Neutral hosting tiers: `hosting` is now `enhanced` or `standard`. The previous values are still accepted as aliases, so existing scripts and templates keep working. Synced with the current Apidly API.
 - Bundled SDK rebuilt with `getSpendStatus()`.
 - Bundled SDK types updated with the `api_key.limit_reached` webhook event.
 - New read-only tool `get_spend_status`: the key's scope and limits, the member's limit, the organization's monthly budget, the wallet balance and the session's `--max-hourly-usd`, in one call. A part the key may not read is reported as unknown, never as unlimited.

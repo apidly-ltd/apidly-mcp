@@ -29,7 +29,9 @@ export function verifyWebhook(
   if (!(t && /^\d+$/.test(t))) {
     return false;
   }
-  if (Math.abs(nowSec - Number(t)) > toleranceSec) {
+  // Fail closed: `!(diff <= tol)` rejects when the caller passed a NaN tolerance (e.g. Number("") from an unset env),
+  // where `diff > tol` would be false and silently accept any timestamp, defeating replay protection.
+  if (!(Math.abs(nowSec - Number(t)) <= toleranceSec)) {
     return false;
   }
   const prefix = toBytes(`${t}.`);
@@ -49,8 +51,9 @@ export function verifyWebhook(
 const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /**
- * Lenient standard-base64 decoder (skips characters outside the alphabet, stops at `=`), like the server's Node
- * base64 decoding, without needing a Node module or `atob`.
+ * Lenient base64 decoder (skips characters outside the alphabet, stops at `=`), like the server's Node base64 decoding,
+ * without needing a Node module or `atob`. The URL-safe alphabet is accepted too (`-`→`+`, `_`→`/`): the server's Node
+ * base64 decoding of the signing secret accepts both alphabets, and some legacy secrets use the URL-safe one.
  * @param {string} text
  */
 function fromBase64(text) {
@@ -62,7 +65,8 @@ function fromBase64(text) {
     if (ch === "=") {
       break;
     }
-    const v = B64.indexOf(ch);
+    const c = ch === "-" ? "+" : ch === "_" ? "/" : ch;
+    const v = B64.indexOf(c);
     if (v < 0) {
       continue;
     }
@@ -108,7 +112,8 @@ export function verifyStandardWebhook({
   if (!(/^\d+$/.test(t) && Number.isSafeInteger(Number(t)))) {
     return false;
   }
-  if (Math.abs(nowSeconds - Number(t)) > toleranceSeconds) {
+  // Fail closed on a NaN tolerance (see verifyWebhook): `diff > tol` would be false and accept any timestamp.
+  if (!(Math.abs(nowSeconds - Number(t)) <= toleranceSeconds)) {
     return false;
   }
   const decoded = fromBase64(

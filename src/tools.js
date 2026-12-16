@@ -5,6 +5,7 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { hostingTier, variantHostingTier } from "./hosting.js";
 import { asErrorData } from "./protocol.js";
 
 /** @typedef {import("./protocol.js").Tool} Tool */
@@ -23,8 +24,8 @@ const CONSTRAINTS_SCHEMA = {
     },
     hosting: {
       type: "string",
-      enum: ["datacenter", "independent"],
-      description: "Filter by infrastructure tier.",
+      enum: ["enhanced", "standard"],
+      description: "Infrastructure tier of the host: enhanced or standard.",
     },
     reliability: {
       type: "string",
@@ -227,7 +228,7 @@ function variantPrice(plan, needs) {
       (/** @type {any[]} */ v) =>
         (!needs.region || REGIONS[Number(v[0])] === needs.region) &&
         (!needs.hosting ||
-          (v[1] === 1 ? "datacenter" : "independent") === needs.hosting)
+          variantHostingTier(v[1]) === hostingTier(needs.hosting))
     )
     .map((/** @type {any[]} */ v) => big(v[2]));
   return prices.length > 0
@@ -318,10 +319,12 @@ export function endpointKeyLimitNotes(r) {
 
 /**
  * @param {any} client an `Apidly` instance (or anything with the same methods)
- * @param {{ readOnly?: boolean, allowWrites?: boolean, maxHourlyUsd?: number, writeClient?: any }} [options]
+ * @param {{ readOnly?: boolean, allowWrites?: boolean, maxHourlyUsd?: number, maxLaunches?: number, writeClient?: any }} [options]
  *   `allowWrites: false` leaves out every tool that changes anything (the `apidly-mcp` binary passes it unless started
  *   with `--allow-writes`); `readOnly: true` does the same and wins. `maxHourlyUsd` caps the quoted price per running
- *   hour of every launch. `writeClient` makes the changing calls (the binary passes one that never retries).
+ *   hour of every launch. `maxLaunches` caps how many new servers this set of tools may request in its lifetime (one
+ *   MCP session), so an agent stuck in a loop cannot launch without end. `writeClient` makes the changing calls (the
+ *   binary passes one that never retries).
  * @returns {Tool[]}
  */
 export function buildTools(client, options = {}) {
@@ -332,13 +335,22 @@ export function buildTools(client, options = {}) {
     Number.isFinite(options.maxHourlyUsd)
       ? options.maxHourlyUsd
       : undefined;
+  const maxLaunches =
+    typeof options.maxLaunches === "number" &&
+    Number.isInteger(options.maxLaunches) &&
+    options.maxLaunches > 0
+      ? options.maxLaunches
+      : undefined;
+  /** Launches sent in this session, as tool name + idempotency key; a repeat of both is the same launch. */
+  const launchKeys = new Set();
 
   /**
    * @param {string} name
    * @param {string} description
    * @param {Record<string, any>} inputSchema
    * @param {(args: any, ctx: { key: string, o: { idempotencyKey: string } }) => Promise<unknown>} run
-   * @param {{ write?: boolean, destructive?: boolean, idempotent?: boolean, confirm?: boolean, keyed?: boolean, trusted?: boolean, openWorld?: boolean, title?: string, aliases?: string[] }} [kind]
+   * @param {{ write?: boolean, destructive?: boolean, idempotent?: boolean, confirm?: boolean, keyed?: boolean, trusted?: boolean, openWorld?: boolean, launch?: boolean, title?: string, aliases?: string[] }} [kind]
+   *   `launch`: the call requests a new server, so it counts against `maxLaunches`.
    *   `openWorld`: the call makes the platform contact an address outside it (a webhook URL, a registry's sign-in).
    *   `keyed`: the API route honours Idempotency-Key, so a lost answer can be repeated safely with the same key.
    *   `trusted`: the answer holds only the platform's own data (prices, catalogue, metrics, balances). Every other
@@ -401,9 +413,32 @@ export function buildTools(client, options = {}) {
           typeof args.idempotencyKey === "string"
             ? args.idempotencyKey
             : randomUUID();
+        // A repeat of the same tool with a key already sent is the same launch (the API runs one key at most once per
+        // route): it is not counted again. The tool is part of the slot because the API keeps keys per route: the same key
+        // on deploy_server, clone_server and launch_again starts three servers.
+        const launchId = `${name}\n${key}`;
+        const counted =
+          kind.launch && maxLaunches !== undefined && !launchKeys.has(launchId);
+        if (counted) {
+          if (launchKeys.size >= maxLaunches) {
+            throw new ToolRefusal(
+              `Not launched: this MCP session has already requested ${maxLaunches} new servers, its limit (--max-launches). Nothing was created. Tell the person; they can stop servers they no longer need, or restart the MCP server with a higher --max-launches.`
+            );
+          }
+          launchKeys.add(launchId);
+        }
         try {
           return await run(args, { key, o: { idempotencyKey: key } });
         } catch (e) {
+          // Refused before sending, or answered by the API with an error: nothing was created, so the slot is free again.
+          // A lost answer (no status) keeps it: the server may exist.
+          if (
+            counted &&
+            (e instanceof ToolRefusal ||
+              typeof (/** @type {any} */ (e)?.status) === "number")
+          ) {
+            launchKeys.delete(launchId);
+          }
           if (write && /** @type {any} */ (e)?.name === "ConnectionError") {
             throw new ToolRefusal(
               `${/** @type {Error} */ (e).message}. No answer arrived, so it is not known whether ${name} happened, and it was not tried again. Check first (list_servers, get_server, list_transactions)${kind.keyed ? `; if it did not happen, calling ${name} again with idempotencyKey "${key}" is safe: the API runs one key at most once.` : " before calling it again."}`
@@ -471,6 +506,11 @@ export function buildTools(client, options = {}) {
     };
     const session = {
       maxHourlyUsd: cap ?? null,
+      maxLaunches: maxLaunches ?? null,
+      launchesLeft:
+        maxLaunches === undefined
+          ? null
+          : Math.max(0, maxLaunches - launchKeys.size),
       writesAllowed: !writesOff,
     };
     const me = /** @type {any} */ (await client.me());
@@ -805,8 +845,8 @@ export function buildTools(client, options = {}) {
         },
         hosting: {
           type: "string",
-          enum: ["datacenter", "independent", "any"],
-          description: "Filter by infrastructure tier.",
+          enum: ["enhanced", "standard", "any"],
+          description: "Infrastructure tier: enhanced, standard or any.",
         },
         maxPriceUsd: {
           type: "number",
@@ -1104,7 +1144,7 @@ export function buildTools(client, options = {}) {
           await writer.servers.create({ ...body, ...price }, o)
         );
       },
-      { write: true, confirm: true, keyed: true }
+      { write: true, confirm: true, keyed: true, launch: true }
     ),
     tool(
       "clone_server",
@@ -1139,13 +1179,15 @@ export function buildTools(client, options = {}) {
             : null;
           return quoteRepeat(d?.planId ? d : (s ?? {}));
         });
-        return writer.servers.clone(
-          serverId,
-          { ...(label ? { label } : {}), ...price },
-          o
+        return withReview(
+          await writer.servers.clone(
+            serverId,
+            { ...(label ? { label } : {}), ...price },
+            o
+          )
         );
       },
-      { write: true, confirm: true, keyed: true }
+      { write: true, confirm: true, keyed: true, launch: true }
     ),
     tool(
       "launch_again",
@@ -1176,13 +1218,15 @@ export function buildTools(client, options = {}) {
           });
         const price = await agreedPrice(maxHourlyUsd, async () => priceOf(d));
         await capCheck(async () => quoteRepeat(d ?? {}));
-        return writer.deployments.launchAgain(
-          deploymentId,
-          { ...(label ? { label } : {}), ...price },
-          o
+        return withReview(
+          await writer.deployments.launchAgain(
+            deploymentId,
+            { ...(label ? { label } : {}), ...price },
+            o
+          )
         );
       },
-      { write: true, confirm: true, keyed: true }
+      { write: true, confirm: true, keyed: true, launch: true }
     ),
     tool(
       "tag_servers",
@@ -1215,7 +1259,7 @@ export function buildTools(client, options = {}) {
         ["serverIds"]
       ),
       (a, { o }) => writer.servers.tagMany(a, o),
-      { write: true, idempotent: true }
+      { write: true, destructive: true, idempotent: true }
     ),
     tool(
       "list_servers",
@@ -1301,7 +1345,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "recreate_server",
-      "Recreate a running server from a freshly pulled copy of the same image, variables and start script. DESTRUCTIVE and cannot be undone: every file on the server is erased, /workspace included. Attached volumes and cloud copies are not affected. The SSH and app ports change, so read the new ones with get_server afterwards. Only the owner, an admin or the member who launched the server may do it.",
+      "Recreate a running server from a freshly pulled copy of the same image, variables and start script. DESTRUCTIVE and cannot be undone: every file on the server is erased, /workspace included. Attached volumes and cloud copies are not affected. The SSH and app ports change, so read the new ones with get_server afterwards. Needs a key whose permissions include servers.exec, and the key's creator must be an owner, an admin or the member who launched the server.",
       schema({ serverId: id("Server id, as listed by list_servers.") }, [
         "serverId",
       ]),
@@ -1411,8 +1455,12 @@ export function buildTools(client, options = {}) {
     tool(
       "list_credit_transfers",
       "List credit moved between the organization and its sub-accounts, with how much paid credit can move now and the transfer limits. Read-only: moving credit is not offered here.",
-      schema({ limit: limit(100, 20) }),
-      (a) => client.creditTransfers.list(a.limit ? { limit: a.limit } : {})
+      schema({ limit: limit(100, 20), cursor: cursorProp }),
+      (a) =>
+        client.creditTransfers.list({
+          ...(a.limit ? { limit: a.limit } : {}),
+          ...(a.cursor ? { cursor: a.cursor } : {}),
+        })
     ),
     tool(
       "get_budget_status",
@@ -1483,7 +1531,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "request_refund",
-      "Ask for a refund: opens a billing ticket with the amount and the reason. No money moves until a person decides.",
+      "Ask for a refund: opens a billing ticket with the amount and the reason. No money moves until a person decides. Needs a key with scope full.",
       schema(
         {
           amountCents: {
@@ -1525,7 +1573,7 @@ export function buildTools(client, options = {}) {
     // Read-only views of the rest of the API (wave 59 surfaces sweep). Nothing here changes anything or spends money.
     tool(
       "list_webhooks",
-      "List the organization's webhooks: format (json, slack, discord, teams), URL, events, whether each is on and its last delivery (event types include server.*, endpoint.created, paused, resumed, stopped, deleted, scaled and job.completed, balance.*, volume.* and more; the response lists them all). Never shows a signing secret. Needs an owner or admin key with scope full.",
+      "List the organization's webhooks: format (json, slack, discord, teams, gchat), URL, events, whether each is on and its last delivery (event types include server.*, endpoint.created, paused, resumed, stopped, deleted, scaled and job.completed, balance.*, volume.* and more; the response lists them all). Never shows a signing secret. Needs an owner or admin key with scope full.",
       schema({}),
       () => client.webhooks.list()
     ),
@@ -1631,8 +1679,8 @@ export function buildTools(client, options = {}) {
     tool(
       "list_transfers",
       "List copies of folders between servers (and cloud backups when available), newest first, with their status.",
-      schema({}),
-      () => client.transfers.list({})
+      schema({ limit: limit(200, 50), cursor: cursorProp }),
+      (a) => client.transfers.list({ ...a, limit: a.limit ?? 50 })
     ),
     tool(
       "list_ssh_keys",
@@ -1660,15 +1708,15 @@ export function buildTools(client, options = {}) {
     tool(
       "list_gpus",
       "List GPU models with their lowest price and availability.",
-      schema({}),
-      () => client.gpus.list({}),
+      schema({ limit: limit(200, 50), cursor: cursorProp }),
+      (a) => client.gpus.list({ ...a, limit: a.limit ?? 50 }),
       { trusted: true }
     ),
     tool(
       "list_regions",
       "List the regions where servers can run.",
-      schema({}),
-      () => client.regions.list({}),
+      schema({ limit: limit(200, 50), cursor: cursorProp }),
+      (a) => client.regions.list({ ...a, limit: a.limit ?? 50 }),
       { trusted: true }
     ),
     tool(
@@ -1774,6 +1822,75 @@ export function buildTools(client, options = {}) {
         client.endpoints.listJobs(endpointId, { limit: n ?? 20 })
     ),
     tool(
+      "list_functions",
+      "List the organization's deployed serverless functions with their settings and live state (never the source). Optionally keep only those with one tag.",
+      schema({
+        tag: {
+          type: "string",
+          maxLength: 40,
+          description: "Only functions with this label.",
+        },
+      }),
+      ({ tag }) => client.functions.list(tag ? { tag } : undefined)
+    ),
+    tool(
+      "get_function",
+      "Show one deployed serverless function: settings, version and live state. The source code is never returned.",
+      schema({ name: id("Function name, as listed by list_functions.") }, [
+        "name",
+      ]),
+      ({ name }) => client.functions.get(name)
+    ),
+    tool(
+      "get_function_call",
+      "Show one call of a serverless function: status, result or error, and timing. Does not wait for it to finish.",
+      schema(
+        {
+          name: id("Function name, as listed by list_functions."),
+          callId: id("Call id, as returned when the call was started."),
+        },
+        ["name", "callId"]
+      ),
+      ({ name, callId }) => client.functions.getCall(name, callId)
+    ),
+    tool(
+      "get_function_logs",
+      "Show the latest log lines of a serverless function's workers (what it printed, and its tracebacks).",
+      schema(
+        {
+          name: id("Function name, as listed by list_functions."),
+          tail: {
+            type: "integer",
+            minimum: 1,
+            maximum: 500,
+            description: "Lines per worker (1 to 500, default 100).",
+          },
+          worker: {
+            type: "string",
+            maxLength: 64,
+            description: "Only this worker (its server id).",
+          },
+        },
+        ["name"]
+      ),
+      ({ name, tail, worker }) =>
+        client.functions.logs(name, {
+          ...(tail ? { tail } : {}),
+          ...(worker ? { worker } : {}),
+        })
+    ),
+    tool(
+      "list_function_versions",
+      "List the stored versions of a deployed serverless function, newest first: version number, when it was deployed, who (member and API key), the content hash of its package, and `active` for the version running now. The source code is never returned. Use it before rollback_function.",
+      schema(
+        {
+          name: id("Function name, as listed by `apidly functions`."),
+        },
+        ["name"]
+      ),
+      ({ name }) => client.functions.versions(name)
+    ),
+    tool(
       "get_endpoint_logs",
       "Show the latest log lines of each worker of a serverless endpoint.",
       schema(
@@ -1833,7 +1950,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "list_api_keys",
-      "List the organization's API keys: name, prefix, scope, last use and expiry. Never shows a key itself.",
+      "List the organization's API keys: name, prefix, scope, last use and expiry. Never shows a key itself. Needs a key with scope full.",
       schema({}),
       () => client.apiKeys.list()
     ),
@@ -1848,8 +1965,8 @@ export function buildTools(client, options = {}) {
       "get_budget",
       "Show the monthly budget and its alert thresholds.",
       schema({}),
-      () => client.budget.get(),
-      { trusted: true }
+      // Not trusted: for an owner the answer lists each member's spend with the name and email the member chose.
+      () => client.budget.get()
     ),
     tool(
       "list_statements",
@@ -1907,8 +2024,8 @@ export function buildTools(client, options = {}) {
     tool(
       "list_registries",
       "List saved private image registries (host and user name; never the token).",
-      schema({}),
-      () => client.registries.list({})
+      schema({ limit: limit(200, 50), cursor: cursorProp }),
+      (a) => client.registries.list({ ...a, limit: a.limit ?? 50 })
     ),
     tool(
       "check_registry_login",
@@ -1922,8 +2039,8 @@ export function buildTools(client, options = {}) {
     tool(
       "list_cloud_connections",
       "List saved cloud storage connections (names and kinds; never the credentials). Answers an error when cloud backup is not available to the account.",
-      schema({}),
-      () => client.cloudConnections.list({})
+      schema({ limit: limit(200, 50), cursor: cursorProp }),
+      (a) => client.cloudConnections.list({ ...a, limit: a.limit ?? 50 })
     ),
     tool(
       "get_endpoint_metrics",
@@ -2036,7 +2153,7 @@ export function buildTools(client, options = {}) {
     ),
     tool(
       "list_team_roles",
-      "List the roles of the organization (built-in and custom) with their permissions.",
+      "List the roles of the organization (built-in and custom) with their permissions. Needs a key with scope full.",
       schema({}),
       () => client.team.listRoles()
     ),
@@ -2047,6 +2164,22 @@ export function buildTools(client, options = {}) {
         "groupId",
       ]),
       ({ groupId }) => client.groups.get(groupId)
+    ),
+    tool(
+      "get_group_distributed_env",
+      "Read-only: the environment for multi-node training over a server group (MASTER_ADDR, MASTER_PORT, WORLD_SIZE, NNODES and each server's NODE_RANK), with `ready` and a note while a server has no address. `node` keeps one rank.",
+      schema(
+        {
+          groupId: id("Group id, as listed by list_groups."),
+          node: {
+            type: "integer",
+            minimum: 0,
+            description: "Only this rank (0 is the first server launched).",
+          },
+        },
+        ["groupId"]
+      ),
+      ({ groupId, node }) => client.groups.distributedEnv(groupId, { node })
     ),
     tool(
       "get_endpoint_groups",
@@ -2101,8 +2234,8 @@ export function buildTools(client, options = {}) {
     tool(
       "list_transfer_schedules",
       "List scheduled copies (backups that repeat).",
-      schema({}),
-      () => client.transfers.listSchedules({})
+      schema({ limit: limit(200, 50), cursor: cursorProp }),
+      (a) => client.transfers.listSchedules({ ...a, limit: a.limit ?? 50 })
     ),
     tool(
       "get_sub_account",
@@ -2253,7 +2386,7 @@ export function buildTools(client, options = {}) {
         }
         return writer.servers.setAutomation(serverId, body, o);
       },
-      { write: true }
+      { write: true, confirm: true, destructive: true }
     ),
     ...runTools(),
     ...controlTools(),
@@ -2442,7 +2575,7 @@ export function buildTools(client, options = {}) {
           );
           return { quote: q, ...withReview(res), idempotencyKey: key };
         },
-        { write: true, confirm: true, keyed: true }
+        { write: true, confirm: true, keyed: true, launch: true }
       ),
       tool(
         "stop_all_servers",
@@ -2450,28 +2583,42 @@ export function buildTools(client, options = {}) {
         schema({}),
         async (_a, { key }) => {
           const results = [];
-          for await (const s of client.servers.iter({
-            status: ["running", "starting", "restarting"],
-            limit: 100,
-          })) {
-            try {
-              await writer.servers.stop(s.id, {
-                idempotencyKey: `${key}-${s.id}`.slice(0, 128),
-              });
-              results.push({ id: s.id, label: s.label, ok: true });
-            } catch (e) {
-              results.push({
-                id: s.id,
-                label: s.label,
-                ok: false,
-                error: formatError(e),
-              });
+          let incomplete = false;
+          let listError;
+          try {
+            for await (const s of client.servers.iter({
+              status: ["running", "starting", "restarting"],
+              limit: 100,
+            })) {
+              try {
+                await writer.servers.stop(s.id, {
+                  idempotencyKey: `${key}-${s.id}`.slice(0, 128),
+                });
+                results.push({ id: s.id, label: s.label, ok: true });
+              } catch (e) {
+                results.push({
+                  id: s.id,
+                  label: s.label,
+                  ok: false,
+                  error: formatError(e),
+                });
+              }
             }
+          } catch (e) {
+            incomplete = true;
+            listError = formatError(e);
           }
           return {
             stopped: results.filter((r) => r.ok).length,
             failed: results.filter((r) => !r.ok).length,
             results,
+            ...(incomplete
+              ? {
+                  incomplete: true,
+                  note: "Listing the servers failed part way, so some running servers may not have been stopped. Check with list_servers and call again.",
+                  listError,
+                }
+              : {}),
           };
         },
         { write: true, confirm: true, destructive: true, idempotent: true }
@@ -2506,15 +2653,27 @@ export function buildTools(client, options = {}) {
             res = await writer.servers.rename(serverId, label, o);
           }
           if (note !== undefined) {
-            res = await writer.servers.setNote(
-              serverId,
-              note === "" ? null : note,
-              o
-            );
+            try {
+              res = await writer.servers.setNote(
+                serverId,
+                note === "" ? null : note,
+                o
+              );
+            } catch (e) {
+              if (label === undefined) {
+                throw e;
+              }
+              return {
+                renamed: true,
+                noteSaved: false,
+                note: `The server was renamed, but the note was NOT saved: ${formatError(e)}`,
+                result: res,
+              };
+            }
           }
           return res;
         },
-        { write: true, idempotent: true }
+        { write: true, destructive: true, idempotent: true }
       ),
       tool(
         "create_idle_alert",
@@ -2567,11 +2726,11 @@ export function buildTools(client, options = {}) {
             )),
             idempotencyKey: key,
           })),
-        { write: true, keyed: true }
+        { write: true, confirm: true, destructive: true, keyed: true }
       ),
       tool(
         "add_ssh_key",
-        "Save an SSH PUBLIC key (the one line of a .pub file) so new servers can install it. Never pass a private key.",
+        "Save an SSH PUBLIC key (the one line of a .pub file) so new servers can install it. Never pass a private key. Needs a key with scope full.",
         schema(
           {
             name: {
@@ -2598,7 +2757,7 @@ export function buildTools(client, options = {}) {
           }
           return writer.sshKeys.create({ name, publicKey }, o);
         },
-        { write: true }
+        { write: true, keyed: true }
       ),
       tool(
         "get_topup_bonus",
@@ -2609,7 +2768,7 @@ export function buildTools(client, options = {}) {
       ),
       tool(
         "create_topup_link",
-        "Make a payment link to add prepaid credit. It returns checkoutUrl, a hosted payment page for the PERSON to open in their browser and pay; this tool never pays, never charges a saved card and moves no money. Setting confirm=true states that the person asked for this top-up and accepts the terms shown on that page.",
+        "Make a payment link to add prepaid credit. It returns checkoutUrl, a hosted payment page for the PERSON to open in their browser and pay; this tool never pays, never charges a saved card and moves no money. Setting confirm=true states that the person asked for this top-up and accepts the terms shown on that page. Needs a key with scope full.",
         schema(
           {
             amountUsd: {
@@ -2667,6 +2826,7 @@ export function buildTools(client, options = {}) {
       "jobTimeoutSeconds",
       "rateLimitPerMinute",
       "autoRollback",
+      "warmupCheck",
       "rollout",
     ];
     const JOB_KEYS = [
@@ -2748,11 +2908,12 @@ export function buildTools(client, options = {}) {
             note: "A check only: nothing was created and nothing was charged.",
           };
         },
-        { trusted: true }
+        // Not trusted: a blocker's message is the API's error text, which can quote names people chose.
+        {}
       ),
       tool(
         "save_server_as_template",
-        "Save the settings a server was launched with (image, start script, ports, variables) as a new private template of the organization, to launch the same setup again with deploy_server. Secret values are never copied: each secret is saved by name with an empty value (secretsToFill) that must be filled before use. Spends nothing. 409 name_taken when another template has the name.",
+        "Save the settings a server was launched with (image, start script, ports, variables) as a new private template of the organization, to launch the same setup again with deploy_server. Secret values are never copied: each secret is saved by name with an empty value (secretsToFill) that must be filled before use. Spends nothing. 409 name_taken when another template has the name. Needs a key with scope full.",
         schema(
           {
             serverId: id("Server id, as listed by list_servers."),
@@ -2794,7 +2955,7 @@ export function buildTools(client, options = {}) {
       ),
       tool(
         "update_endpoint_settings",
-        "Change a serverless endpoint's scaling and safety settings: workers kept and allowed, idle time, concurrency, the hourly spend cap, the monthly spending cap and what happens at it (resume at a new month or stay paused; release a stopped endpoint's workers so their disks stop billing), the queue and job time limits, its own request rate limit, and automatic rollback of a failing rolling update. Only the fields given change. More minimum workers or a higher cap cost more money; tell the person. The image, disk and variables are not changed here (that starts a rolling update: use the console).",
+        "Change a serverless endpoint's scaling and safety settings: workers kept and allowed, idle time, concurrency, the hourly spend cap, the monthly spending cap and what happens at it (resume at a new month or stay paused; release a stopped endpoint's workers so their disks stop billing), the queue and job time limits, its own request rate limit, and automatic rollback of a failing rolling update. Only the fields given change. More minimum workers or a higher cap cost more money; tell the person. The image, disk and variables are not changed here (that starts a rolling update: use the console). Needs a key with scope full.",
         schema(
           {
             endpointId,
@@ -2881,12 +3042,36 @@ export function buildTools(client, options = {}) {
               description:
                 "true: a rolling update whose new worker fails its health check rolls back by itself instead of pausing (default false).",
             },
+            warmupMinPerfRatio: {
+              type: "number",
+              minimum: 0,
+              maximum: 1,
+              description:
+                "Check before traffic: a new worker takes requests only once its reported benchmark score reaches this share (0.1 to 1) of its GPU plan's learned average; 0 = not checked. Sent together with warmupMaxFirstResponseMs (one left out is not checked); both 0 turns the check off. A worker that fails is replaced.",
+            },
+            warmupMaxFirstResponseMs: {
+              type: "integer",
+              minimum: 0,
+              maximum: 3000,
+              description:
+                "Check before traffic: a new worker's first successful health answer must arrive within this many milliseconds (50 to 3000); 0 = not checked.",
+            },
           },
           ["endpointId"]
         ),
         async ({ endpointId: e, ...fields }, { o }) => {
-          const { confirm: _c, idempotencyKey: _k, ...body } = fields;
-          if (Object.keys(body).length === 0) {
+          const {
+            confirm: _c,
+            idempotencyKey: _k,
+            warmupMinPerfRatio: ratio,
+            warmupMaxFirstResponseMs: ms,
+            ...body
+          } = fields;
+          if (
+            Object.keys(body).length === 0 &&
+            ratio === undefined &&
+            ms === undefined
+          ) {
             throw new ToolRefusal(
               "Not changed: give at least one setting to change."
             );
@@ -2921,13 +3106,50 @@ export function buildTools(client, options = {}) {
           if (body.rateLimitPerMinute === 0) {
             body.rateLimitPerMinute = null;
           }
+          if (ratio !== undefined || ms !== undefined) {
+            if (ratio !== undefined && ratio !== 0 && ratio < 0.1) {
+              throw new ToolRefusal(
+                "Not changed: warmupMinPerfRatio is at least 0.1 (or 0 for not checked)."
+              );
+            }
+            if (ms !== undefined && ms !== 0 && ms < 50) {
+              throw new ToolRefusal(
+                "Not changed: warmupMaxFirstResponseMs is at least 50 (or 0 for not checked)."
+              );
+            }
+            const minPerfRatio = ratio ? ratio : null;
+            const maxFirstResponseMs = ms ? ms : null;
+            body.warmupCheck =
+              minPerfRatio === null && maxFirstResponseMs === null
+                ? null
+                : { minPerfRatio, maxFirstResponseMs };
+          }
           return endpointAnswer(await writer.endpoints.update(e, body, o));
         },
-        { write: true, confirm: true, idempotent: true }
+        { write: true, destructive: true, confirm: true, idempotent: true }
+      ),
+      tool(
+        "rollback_function",
+        "Roll a deployed serverless function back to a stored older version (see list_function_versions). The old package is deployed again as a new version, and the function's workers are replaced by a rolling update. GPU, time limits, scaling and environment variables stay as they are now. Refused with 404 for a version that is not stored and 409 for the version already live. Needs a key with scope full.",
+        schema(
+          {
+            name: id("Function name, as listed by `apidly functions`."),
+            version: {
+              type: "integer",
+              minimum: 1,
+              description:
+                "The stored version to make live again, from list_function_versions.",
+            },
+          },
+          ["name", "version"]
+        ),
+        ({ name, version }, { o }) =>
+          writer.functions.rollback(name, version, o),
+        { write: true, confirm: true, keyed: true }
       ),
       tool(
         "pause_endpoint",
-        "Pause a serverless endpoint: it refuses new requests and releases its workers, so it stops costing compute. Requests and jobs in progress may fail. resume_endpoint brings it back.",
+        "Pause a serverless endpoint: it refuses new requests and releases its workers, so it stops costing compute. Requests and jobs in progress may fail. resume_endpoint brings it back. Needs a key with scope full.",
         schema({ endpointId }, ["endpointId"]),
         async ({ endpointId: e }, { o }) =>
           endpointAnswer(await writer.endpoints.pause(e, o)),
@@ -2935,7 +3157,7 @@ export function buildTools(client, options = {}) {
       ),
       tool(
         "resume_endpoint",
-        "Resume a paused or stopped serverless endpoint: it takes requests again and its workers come back on the next scaling pass, billing again while they run. For `pausedReason: staff` do not retry: serverless is off for the organization and the endpoint resumes by itself when access comes back.",
+        "Resume a paused or stopped serverless endpoint: it takes requests again and its workers come back on the next scaling pass, billing again while they run. For `pausedReason: staff` do not retry: serverless is off for the organization and the endpoint resumes by itself when access comes back. Needs a key with scope full.",
         schema({ endpointId }, ["endpointId"]),
         ({ endpointId: e }, { o }) =>
           gated("Serverless endpoints", async () =>
@@ -3115,7 +3337,7 @@ export function buildTools(client, options = {}) {
           gated("Scheduled actions", () =>
             writer.scheduledActions.cancel(actionId, o)
           ),
-        { write: true, confirm: true }
+        { write: true, destructive: true, confirm: true }
       ),
       tool(
         "cancel_server_request",
@@ -3136,7 +3358,7 @@ export function buildTools(client, options = {}) {
             ]),
           };
         },
-        { write: true, confirm: true }
+        { write: true, destructive: true, confirm: true }
       ),
       tool(
         "create_alert",
@@ -3247,7 +3469,7 @@ export function buildTools(client, options = {}) {
           }
           return gated("Alerts", () => writer.alerts.update(alertId, body, o));
         },
-        { write: true, idempotent: true }
+        { write: true, destructive: true, idempotent: true }
       ),
       tool(
         "delete_alert",
@@ -3266,11 +3488,11 @@ export function buildTools(client, options = {}) {
           "planId",
         ]),
         ({ planId }, { o }) => writer.plans.unwatch(planId, o),
-        { write: true, idempotent: true }
+        { write: true, destructive: true, idempotent: true }
       ),
       tool(
         "test_webhook",
-        "Send one webhook.test event to a webhook's address now (one attempt, not counted against it), to check that the receiving side works. The answer is that delivery's status and response code. Spends nothing.",
+        "Send one webhook.test event to a webhook's address now (one attempt, not counted against it), to check that the receiving side works. The answer is that delivery's status and response code. Spends nothing. Needs a key with scope full.",
         schema({ webhookId: id("Webhook id, as listed by list_webhooks.") }, [
           "webhookId",
         ]),
@@ -3279,6 +3501,15 @@ export function buildTools(client, options = {}) {
       ),
     ];
   }
+}
+
+/** The scope an insufficient_scope error names (plain word only, safe outside the untrusted block). @param {any} e */
+function neededScope(e) {
+  const d = e?.details;
+  const v = d?.requiredScope ?? d?.required ?? d?.scope;
+  return typeof v === "string" && /^[\w:.-]{1,40}$/.test(v)
+    ? ` (needs scope ${v})`
+    : "";
 }
 
 /** An alternative plan's hourly price in dollars (`$0.99/h`), never raw micros. @param {any} a */
@@ -3317,6 +3548,7 @@ const LIMIT_CODES = new Set([
   "member_limit_reached",
   "budget_reached",
   "hard_limit_reached",
+  "child_limit_reached",
   "insufficient_balance",
   "owner_debt_elsewhere",
 ]);
@@ -3341,6 +3573,11 @@ export function formatError(e) {
   const status = typeof e?.status === "number" ? e.status : null;
   const message = e instanceof Error ? e.message : String(e);
   const code = typeof e?.code === "string" && e.code ? `, ${e.code}` : "";
+  // The request id is what support asks for; only a plain id is shown outside the untrusted block.
+  const request =
+    typeof e?.requestId === "string" && /^[\w.:-]{1,100}$/.test(e.requestId)
+      ? `, request ${e.requestId}`
+      : "";
   if (status === null) {
     // Network failure or timeout (the SDK's ConnectionError): nothing reached the API, or its answer never came.
     return e?.name === "ConnectionError"
@@ -3361,7 +3598,7 @@ export function formatError(e) {
     })
   );
   if (status === 401) {
-    return `HTTP 401${code}: the API key was refused; check APIDLY_API_KEY.\n${said}`;
+    return `HTTP 401${code}${request}: the API key was refused (missing, wrong or revoked). Do not retry: ask the person to check APIDLY_API_KEY or create a new key in the console.\n${said}`;
   }
   if (status === 403) {
     const why =
@@ -3373,10 +3610,16 @@ export function formatError(e) {
             ? "a spending limit the person set would be exceeded by this launch, so it was refused. It is set outside the agent and the key. Do not retry: ask the person to raise the limit in the console, or to stop or delete something they no longer need."
             : e.code === "member_limit_reached"
               ? "the team member behind this key reached their monthly spending limit (servers, reserved terms, sub-accounts, endpoints and volumes all count). Servers already running keep running. Do not retry: ask the person to have an owner or admin raise the member's limit on the Team page in the console, or to use another key."
-              : e.code === "org_suspended"
-                ? "this organization is suspended. Do not retry: ask the person to contact support."
-                : "this key may not do that; a read-only key cannot change anything.";
-    return `HTTP 403${code}: ${why}${limitHelp(e.code)}\n${said}`;
+              : e.code === "child_limit_reached"
+                ? "this sub-account reached the monthly spending limit its parent organization set. Servers already running there are stopped at the limit (disks kept). Do not retry: ask the person to have the parent organization raise or remove the limit in the console."
+                : e.code === "interactive_sign_in_required"
+                  ? "an API key may not give anyone admin-level access. Do not retry with another key: ask the person to make this change in the console while signed in."
+                  : e.code === "org_suspended"
+                    ? "this organization is suspended. Do not retry: ask the person to contact support."
+                    : e.code === "insufficient_scope"
+                      ? `this key's scope is too low for this call${neededScope(e)}. A read-only key cannot change anything. Do not retry: ask the person to use a key with the needed scope (create one in the console under API keys).`
+                      : "this key may not do that; a read-only key cannot change anything.";
+    return `HTTP 403${code}${request}: ${why}${limitHelp(e.code)}\n${said}`;
   }
   // Names of the requirements a plan cannot meet (`unmet`): plain keys only, so it is safe outside the untrusted block.
   const unmet = Array.isArray(e.details?.unmet)
@@ -3386,31 +3629,35 @@ export function formatError(e) {
       )
     : [];
   const next =
-    e.code === "owner_debt_elsewhere"
-      ? " Do not retry: the owner has an unpaid balance on another organization they own, and adding credit here does not clear it. Ask the person to settle it in the console."
-      : e.code === "ownership_debt"
-        ? " Do not retry yet: the organization owes money, so ownership cannot move. Ask the person to add credit in the console under Billing until the balance is zero or above (get_balance shows it), then try again."
-        : status === 402
-          ? " Do not retry: the wallet cannot cover this. Ask the person to add credit in the console under Billing (get_balance shows what is left)."
-          : e.code === "constraint_unavailable"
-            ? ` This plan cannot meet the hardware requirements${unmet.length ? ` (${unmet.join(", ")})` : ""}. Nothing was created or charged. Drop or lower ${unmet.length ? "one of those requirements" : "a requirement"}, or pick another plan with list_plans.`
-            : e.code === "no_capacity"
-              ? " No host has room right now and nothing was created or charged. Retry later, or pick another plan with list_plans."
-              : e.code === "price_changed"
-                ? ` The price went up${newPriceOf(e)} and nothing was created or charged. Tell the person the new price, and only repeat the call with that price as the limit after they agree.`
-                : e.code === "quote_changed"
-                  ? " The price moved since the quote and nothing was charged. Fetch a fresh quote, show the new total to the person, and only repeat the call with that total as expectedTotalMicros after they confirm."
-                  : e.code === "extension_too_long"
-                    ? " Nothing was charged: the whole commitment may not run longer than the maximum term from today. Pick a shorter term."
-                    : e.code === "extension_failed" ||
-                        e.code === "reservation_failed"
-                      ? " The platform did not accept the term and nothing was charged. Retry later."
-                      : e.code === "not_reserved"
-                        ? " This server has no active term to extend; reserve it instead."
-                        : e.code === "captcha_required" ||
-                            e.code === "captcha_failed"
-                          ? " This needs the security check, which only the web form can show. Ask the person to use the form in the console."
-                          : "";
+    e.code === "idempotency_in_progress"
+      ? ` The first try with this idempotencyKey is still running. Wait ${typeof e.retryAfter === "number" && e.retryAfter > 0 ? `${e.retryAfter} seconds` : "a few seconds"}, then repeat the same call with the same idempotencyKey to get its answer; a new key could do it twice.`
+      : e.code === "already_done"
+        ? " Do not retry: this already happened. Check the result with the matching list or get tool."
+        : e.code === "owner_debt_elsewhere"
+          ? " Do not retry: the owner has an unpaid balance on another organization they own, and adding credit here does not clear it. Ask the person to settle it in the console."
+          : e.code === "ownership_debt"
+            ? " Do not retry yet: the organization owes money, so ownership cannot move. Ask the person to add credit in the console under Billing until the balance is zero or above (get_balance shows it), then try again."
+            : status === 402
+              ? " Do not retry: the wallet cannot cover this. Ask the person to add credit in the console under Billing (get_balance shows what is left)."
+              : e.code === "constraint_unavailable"
+                ? ` This plan cannot meet the hardware requirements${unmet.length ? ` (${unmet.join(", ")})` : ""}. Nothing was created or charged. Drop or lower ${unmet.length ? "one of those requirements" : "a requirement"}, or pick another plan with list_plans.`
+                : e.code === "no_capacity"
+                  ? " No host has room right now and nothing was created or charged. Retry later, or pick another plan with list_plans."
+                  : e.code === "price_changed"
+                    ? ` The price went up${newPriceOf(e)} and nothing was created or charged. Tell the person the new price, and only repeat the call with that price as the limit after they agree.`
+                    : e.code === "quote_changed"
+                      ? " The price moved since the quote and nothing was charged. Fetch a fresh quote, show the new total to the person, and only repeat the call with that total as expectedTotalMicros after they confirm."
+                      : e.code === "extension_too_long"
+                        ? " Nothing was charged: the whole commitment may not run longer than the maximum term from today. Pick a shorter term."
+                        : e.code === "extension_failed" ||
+                            e.code === "reservation_failed"
+                          ? " The platform did not accept the term and nothing was charged. Retry later."
+                          : e.code === "not_reserved"
+                            ? " This server has no active term to extend; reserve it instead."
+                            : e.code === "captcha_required" ||
+                                e.code === "captcha_failed"
+                              ? " This needs the security check, which only the web form can show. Ask the person to use the form in the console."
+                              : "";
   const fields = Array.isArray(e.fields) && e.fields.length > 0;
   // 409 plan_unavailable names in-stock plans like the one asked for: the model can retry with one of them.
   const alternatives = Array.isArray(e.alternatives)
@@ -3430,5 +3677,5 @@ export function formatError(e) {
     transient && !next && !wait
       ? " This looks temporary: retrying the same call after a short pause is safe for a read; for a change, check first that it did not already happen."
       : "";
-  return `HTTP ${status}${code}${e.requestId ? `, request ${e.requestId}` : ""}.${status === 403 ? "" : limitHelp(e.code)}${fields ? " Invalid fields are listed below." : ""}${alternatives ? ` Try instead:${alternatives}` : ""}${wait}${next}${retry}\n${said}`;
+  return `HTTP ${status}${code}${request}.${status === 403 ? "" : limitHelp(e.code)}${fields ? " Invalid fields are listed below." : ""}${alternatives ? ` Try instead:${alternatives}` : ""}${wait}${next}${retry}\n${said}`;
 }

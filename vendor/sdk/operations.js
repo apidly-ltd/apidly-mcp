@@ -312,6 +312,11 @@ export const OPERATIONS = {
     path: "/functions/{name}/calls/{callId}/cancel",
   },
   "functions.logs": { method: "get", path: "/functions/{name}/logs" },
+  "functions.versions": { method: "get", path: "/functions/{name}/versions" },
+  "functions.rollback": {
+    method: "post",
+    path: "/functions/{name}/rollback",
+  },
   "volumes.list": { method: "get", path: "/volumes" },
   "volumes.create": { method: "post", path: "/volumes" },
   "volumes.options": { method: "get", path: "/volumes/options" },

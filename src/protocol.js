@@ -4,6 +4,7 @@ import {
   MODERN_PROTOCOL_VERSIONS,
   PROTOCOL_VERSIONS,
 } from "./constants.js";
+import { readHostingAliases } from "./hosting.js";
 import { launchInputProblems } from "./launch-input.js";
 
 /** Tools that take a launch's environment, label or disk size. */
@@ -127,7 +128,9 @@ export function validate(schema, value, at = "arguments") {
           )
         );
       }
-      const known = schema.properties?.[key];
+      const known = Object.hasOwn(schema.properties ?? {}, key)
+        ? schema.properties[key]
+        : undefined;
       const extra =
         schema.additionalProperties &&
         typeof schema.additionalProperties === "object"
@@ -352,6 +355,8 @@ export function createServer(options) {
           );
         }
         const args = msg.params?.arguments ?? {};
+        // The old hosting names are deprecated aliases: read as the tier the schema lists.
+        readHostingAliases(args);
         // A launch's environment, label and disk size are checked with the API's own rules and words first, so a wrong
         // value is refused here as the API would refuse it (and nothing is sent).
         /** @type {string[]} */

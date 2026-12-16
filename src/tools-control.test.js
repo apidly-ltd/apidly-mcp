@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { asData, createServer, UNTRUSTED_NOTE, validate } from "./protocol.js";
 import { loadSdk } from "./sdk.js";
-import { buildTools, formatError } from "./tools.js";
+import { buildTools, formatError, REVIEW_NOTICE } from "./tools.js";
 
 const KEY = "apidly_test_key_control_never_echo";
 
@@ -189,7 +189,7 @@ describe("check_launch", () => {
       diskGb: 50,
     });
     expect(res.result.isError).toBeUndefined();
-    const out = JSON.parse(text(res)); // platform figures only: plain JSON
+    const out = data(res); // blocker messages are API text: a data block
     expect(out).toMatchObject({
       totalHourlyUsd: "0.45",
       wouldLaunch: false,
@@ -324,6 +324,34 @@ describe("update_endpoint_settings", () => {
     expect(f.calls[1].body).toEqual({ rateLimitPerMinute: 120 });
   });
 
+  it("folds the check-before-traffic limits into warmupCheck (0 = not checked)", async () => {
+    const { f, call } = await setup({
+      "PATCH /api/v1/endpoints/e1": { endpoint },
+    });
+    await call("update_endpoint_settings", {
+      endpointId: "e1",
+      warmupMinPerfRatio: 0.8,
+      confirm: true,
+    });
+    expect(f.calls[0].body).toEqual({
+      warmupCheck: { minPerfRatio: 0.8, maxFirstResponseMs: null },
+    });
+    await call("update_endpoint_settings", {
+      endpointId: "e1",
+      warmupMinPerfRatio: 0,
+      warmupMaxFirstResponseMs: 0,
+      confirm: true,
+    });
+    expect(f.calls[1].body).toEqual({ warmupCheck: null });
+    const low = await call("update_endpoint_settings", {
+      endpointId: "e1",
+      warmupMaxFirstResponseMs: 10,
+      confirm: true,
+    });
+    expect(low.result.isError).toBe(true);
+    expect(f.calls).toHaveLength(2);
+  });
+
   it("refuses out-of-range and empty changes before sending, passes API errors", async () => {
     const { f, call } = await setup({
       "PATCH /api/v1/endpoints/e1": apiError(
@@ -382,6 +410,56 @@ describe("pause_endpoint and resume_endpoint", () => {
       confirm: true,
     });
     expect(text(bad)).toContain("not a valid id");
+  });
+});
+
+describe("list_function_versions and rollback_function", () => {
+  it("lists versions, rolls back only with confirm=true, and refuses a bad name", async () => {
+    const { f, tools, call } = await setup({
+      "GET /api/v1/functions/embed/versions": {
+        versions: [{ version: 2, active: true, packageHash: "h2" }],
+      },
+      "POST /api/v1/functions/embed/rollback": {
+        function: { name: "embed", version: 3 },
+      },
+    });
+    const by = Object.fromEntries(tools.map((t) => [t.name, t]));
+    expect(by.list_function_versions.write).toBe(false);
+    expect(by.rollback_function.write).toBe(true);
+    expect(by.rollback_function.description).toContain("confirm=true");
+    expect(
+      data(await call("list_function_versions", { name: "embed" }))
+    ).toEqual({
+      versions: [{ version: 2, active: true, packageHash: "h2" }],
+    });
+    const refused = await call("rollback_function", {
+      name: "embed",
+      version: 1,
+    });
+    expect(refused.result.isError).toBe(true);
+    expect(f.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    const ok = await call("rollback_function", {
+      name: "embed",
+      version: 1,
+      confirm: true,
+    });
+    expect(ok.result.isError).toBeFalsy();
+    const post = f.calls.find((c) => c.method === "POST");
+    expect(post?.body).toEqual({ version: 1 });
+    expect(post?.headers["idempotency-key"]).toBeTruthy();
+    const bad = await call("rollback_function", {
+      name: "..",
+      version: 1,
+      confirm: true,
+    });
+    expect(text(bad)).toContain("not a valid id");
+  });
+
+  it("is hidden without --allow-writes while the list stays", async () => {
+    const { tools } = await setup({}, { allowWrites: false });
+    const names = tools.map((t) => t.name);
+    expect(names).toContain("list_function_versions");
+    expect(names).not.toContain("rollback_function");
   });
 });
 
@@ -909,6 +987,35 @@ describe("review 2026-11-29: caps over fallback plans, API-sized schemas, data b
     ]);
   });
 
+  it("a copy or a repeated request that waits for review says so, like deploy_server", async () => {
+    const original = {
+      hourlyPriceMicros: "900000",
+      storageHourlyMicros: "10000",
+    };
+    const held = [
+      202,
+      { deployment: { id: "dep_2", status: "pending_approval" }, server: null },
+    ];
+    const { call } = await setup(
+      {
+        "GET /api/v1/servers/s1": { server: { id: "s1", ...original } },
+        "GET /api/v1/deployments/dep_1": {
+          deployment: { id: "dep_1", ...original },
+        },
+        "POST /api/v1/servers/s1/clone": held,
+        "POST /api/v1/deployments/dep_1/launch-again": held,
+      },
+      { allowWrites: true }
+    );
+    for (const res of [
+      await call("clone_server", { serverId: "s1", confirm: true }),
+      await call("launch_again", { deploymentId: "dep_1", confirm: true }),
+    ]) {
+      expect(res.result.isError).toBeUndefined();
+      expect(data(res).review).toEqual(REVIEW_NOTICE);
+    }
+  });
+
   it("deploy_server sends the price agreed with the person, or the API's own price", async () => {
     const { call, f } = await setup(
       {
@@ -1016,5 +1123,37 @@ describe("review 2026-11-29: caps over fallback plans, API-sized schemas, data b
     expect(by.test_webhook.openWorldHint).toBe(true);
     expect(by.check_registry_login.openWorldHint).toBe(true);
     expect(by.list_servers.openWorldHint).toBe(false);
+  });
+});
+
+describe("function read tools", () => {
+  it("lists, gets, reads a call and logs without writes", async () => {
+    const { tools, call } = await setup({
+      "GET /api/v1/functions": { functions: [{ name: "embed" }] },
+      "GET /api/v1/functions/embed": { function: { name: "embed" } },
+      "GET /api/v1/functions/embed/calls/c1": { call: { id: "c1" } },
+      "GET /api/v1/functions/embed/logs": { workers: [] },
+    });
+    const by = Object.fromEntries(tools.map((t) => [t.name, t]));
+    for (const n of [
+      "list_functions",
+      "get_function",
+      "get_function_call",
+      "get_function_logs",
+    ]) {
+      expect(by[n].write).toBe(false);
+    }
+    expect(data(await call("list_functions", {}))).toEqual({
+      functions: [{ name: "embed" }],
+    });
+    expect(data(await call("get_function", { name: "embed" }))).toEqual({
+      function: { name: "embed" },
+    });
+    expect(
+      data(await call("get_function_call", { name: "embed", callId: "c1" }))
+    ).toEqual({ call: { id: "c1" } });
+    expect(data(await call("get_function_logs", { name: "embed" }))).toEqual({
+      workers: [],
+    });
   });
 });

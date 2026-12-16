@@ -14,13 +14,14 @@ export const LIMIT_DOCS_URL =
 /**
  * Codes of a launch refused because a limit or the balance was reached. Each is set outside the agent and the key, by a
  * person, so a retry never helps (the SDK does not retry them: only 429 and 5xx are retried). Value = which limit.
- * @type {Readonly<Record<string, "key" | "member" | "budget" | "spending" | "balance">>}
+ * @type {Readonly<Record<string, "key" | "member" | "budget" | "spending" | "child" | "balance">>}
  */
 export const LIMIT_ERROR_CODES = Object.freeze({
   key_limit_reached: "key",
   member_limit_reached: "member",
   budget_reached: "budget",
   hard_limit_reached: "spending",
+  child_limit_reached: "child",
   insufficient_balance: "balance",
   owner_debt_elsewhere: "balance",
 });
@@ -30,6 +31,8 @@ const LIMIT_WHICH = {
   member: "The team member's monthly spending limit is used up.",
   budget: "The organization's monthly budget is used up.",
   spending: "A spending limit you set would be exceeded.",
+  child:
+    "This sub-account's monthly spending limit, set by its parent organization, is used up.",
   balance: "The balance does not cover this.",
 };
 
@@ -70,14 +73,25 @@ export class ApiError extends ApidlyError {
     /** Every other member of the error object, for example `unmet` (the requirements a plan cannot meet) on 409 `constraint_unavailable`; else `null`. */
     this.details = p.details ?? null;
     this.body = p.body ?? null;
+    // `message` stays the API's own sentence; a log line or an uncaught error also shows the code, status and request id.
+    const head = `${this.name}: ${this.message}`;
+    if (typeof this.stack === "string" && this.stack.startsWith(head)) {
+      this.stack = `${this.toString()}${this.stack.slice(head.length)}`;
+    }
   }
 
-  /** True for a launch refused by a limit or the balance (`key_limit_reached`, `member_limit_reached`, `budget_reached`, `hard_limit_reached`, `insufficient_balance`, `owner_debt_elsewhere`). A person changes these outside the agent; never retry. */
+  /** `Name: message (code, HTTP status, request id)`, so a printed error carries what support asks for. */
+  toString() {
+    const id = this.requestId ? `, request ${this.requestId}` : "";
+    return `${this.name}: ${this.message} (${this.code}, HTTP ${this.status}${id})`;
+  }
+
+  /** True for a launch refused by a limit or the balance (`key_limit_reached`, `member_limit_reached`, `budget_reached`, `hard_limit_reached`, `child_limit_reached`, `insufficient_balance`, `owner_debt_elsewhere`). A person changes these outside the agent; never retry. */
   get isLimit() {
     return isLimitError(this);
   }
 
-  /** Which limit was reached: `"key"`, `"member"`, `"budget"`, `"spending"` or `"balance"`; `null` for any other error. @returns {"key" | "member" | "budget" | "spending" | "balance" | null} */
+  /** Which limit was reached: `"key"`, `"member"`, `"budget"`, `"spending"`, `"child"` (a sub-account's limit set by its parent) or `"balance"`; `null` for any other error. @returns {"key" | "member" | "budget" | "spending" | "child" | "balance" | null} */
   get limitKind() {
     return isLimitError(this) ? (LIMIT_ERROR_CODES[this.code] ?? null) : null;
   }
@@ -88,7 +102,7 @@ export class ValidationError extends ApiError {}
 export class AuthenticationError extends ApiError {}
 /** 402: `insufficient_balance`, or `owner_debt_elsewhere` (the organization's owner has an unpaid balance on another organization they own). */
 export class InsufficientBalanceError extends ApiError {}
-/** 403: `forbidden`, `insufficient_scope`, `org_suspended`, `key_limit_reached` (a key's monthly limit, which covers volumes as well as servers) or `member_limit_reached` (a team member's monthly limit; it covers servers, reserved terms, sub-accounts, endpoints and volumes). */
+/** 403: `forbidden`, `insufficient_scope`, `org_suspended`, `key_limit_reached` (a key's monthly limit, which covers volumes as well as servers) `member_limit_reached` (a team member's monthly limit; it covers servers, reserved terms, sub-accounts, endpoints and volumes), `child_limit_reached` (a sub-account's monthly limit set by its parent), or `interactive_sign_in_required` (an API key may not grant admin-level access: a person does it in the console). */
 export class PermissionError extends ApiError {}
 /** 404. */
 export class NotFoundError extends ApiError {}

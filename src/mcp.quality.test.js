@@ -50,8 +50,19 @@ describe("tool definitions", () => {
         "recreate_server",
       ])
     );
+    // Reversible edits that are only flagged (no confirm step): changing them again undoes them.
+    const flagOnly = new Set([
+      "unwatch_plan",
+      "update_alert",
+      "update_endpoint_settings",
+      "set_server_label",
+      "tag_servers",
+    ]);
     for (const t of destructive) {
       expect(t.write, t.name).toBe(true);
+      if (flagOnly.has(t.name)) {
+        continue;
+      }
       expect(t.inputSchema.properties.confirm?.type, t.name).toBe("boolean");
       expect(t.description, t.name).toContain("confirm=true");
       await expect(
@@ -108,6 +119,7 @@ describe("tool errors", () => {
       [403, "member_limit_reached", /team member/],
       [403, "budget_reached", /monthly budget is used up/],
       [403, "hard_limit_reached", /spending limit the person set/],
+      [403, "child_limit_reached", /sub-account reached/],
       [402, "insufficient_balance", /wallet/],
     ]) {
       const text = formatError(apiError(status, code));
@@ -124,6 +136,10 @@ describe("tool errors", () => {
       "read-only"
     );
     expect(formatError(apiError(403, "forbidden"))).toContain("read-only");
+    // A role change a key may not make goes to the console, not to a wider key.
+    const grant = formatError(apiError(403, "interactive_sign_in_required"));
+    expect(grant).toContain("console while signed in");
+    expect(grant).not.toContain("read-only");
     // The requirements a plan cannot meet are named, outside the untrusted block.
     const unmet = formatError(
       apiError(409, "constraint_unavailable", {

@@ -27,7 +27,7 @@ SDK is carried inside the package). Install from the [GitHub release](https://gi
 **Any other client:** install the downloaded `apidly-mcp-0.1.50.tgz`.
 
 ```bash
-npm install -g ./apidly-mcp-0.1.50.tgz
+npm install -g ./apidly-mcp-0.1.61.tgz
 APIDLY_API_KEY=... apidly-mcp                       # reads only
 APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 ```
@@ -92,10 +92,16 @@ Safety rules, all enforced by the server itself:
   without `--allow-writes` and spend nothing.
   `launch_server` also takes `volumeId` (with `volumeMountPath`) to mount a free volume and `variableSetIds` (up to 5) to
   attach saved variable sets, like `apidly deploy` with `--volume`, `--mount` and `--var-set`.
+- **A cap on new servers per session.** One session (one run of `apidly-mcp`) requests at most 10 new servers through
+  `deploy_server`, `launch_server`, `clone_server` and `launch_again` together, so an assistant stuck in a loop cannot
+  launch without end. `--max-launches N` (or `APIDLY_MCP_MAX_LAUNCHES`, 1 to 1000) sets another number. A launch the API
+  refused does not count, nor does a repeat with the same `idempotencyKey`; one whose answer was lost does, since the
+  server may exist. Past the cap the tool refuses before sending anything. `get_spend_status` shows `maxLaunches` and
+  `launchesLeft`.
 - **Room left, read first.** `get_spend_status` (read-only, offered without `--allow-writes`) answers in one call what
   the assistant may still spend: the key's scope and permissions, its monthly spending limit with the amount used and
   left, the same for the member the key acts as, the organization's monthly budget with this month's spend and what is
-  left, the wallet balance, and the session's `--max-hourly-usd`. Any key reads its own limits (from `GET /me`); the
+  left, the wallet balance, and the session's `--max-hourly-usd` and `--max-launches`. Any key reads its own limits (from `GET /me`); the
   budget needs `billing.view`. A part the key may not read is reported as unknown, never as unlimited. The assistant
   can read these limits but cannot raise them. Limits are checked about every minute; once a limit is reached, new
   launches are refused.
@@ -118,6 +124,7 @@ back as `cursor` for the next page (null means there is no more).
 
 | Tool | Filters |
 | --- | --- |
+| `list_functions` | `tag` (only functions with this label) |
 | `list_plans` | `gpu`, `minVramGb`, `maxVramGb`, `minDiskGb`, `minRamGb`, `minVcpus`, `region` (na, eu, ap, other), `hosting` (infrastructure tier), `maxPriceUsd`, `minPerfIndex` (Apidly performance index, reference GPU = 100), `availability` (available, limited, unavailable), `sort` (recommended, price, perf, perf_per_dollar, vram), `minGpus`, `maxGpus`, `cpuFamily`, `minDiskBandwidthMBps`, `minPcieBandwidthGBps`, `staticIp`, `minDownMbps`, `minUpMbps`, `minCudaMajor`, `directPorts`, `reliability` (high), `maxInterruptiblePriceUsd`, `query` (one line such as `vram>=24 gpus>=2 price<1.5`), `cursor` |
 | `list_servers` | `status` (one or several, comma-separated), `q` (text in the label or id), `pricing` (on_demand, interruptible), `tag` (comma-separated, all must match), `includeDestroyed`, `cursor` |
 | `list_templates` | `q` (text in the name, slug, summary, image or category), `category`, `source` (builtin, own), `vramGb` (templates that run on a GPU with that much memory), `cursor` |
@@ -133,6 +140,13 @@ back as `cursor` for the next page (null means there is no more).
 | `list_support_tickets` | `status` (open, pending, closed), `cursor` |
 | `list_volumes` | `cursor` |
 | `list_ssh_keys` | `cursor` |
+| `list_gpus` | `cursor` |
+| `list_regions` | `cursor` |
+| `list_registries` | `cursor` |
+| `list_cloud_connections` | `cursor` |
+| `list_transfers` | `cursor` |
+| `list_transfer_schedules` | `cursor` |
+| `list_credit_transfers` | `cursor` |
 | `list_alerts` | `serverId` (that server's alerts and the organization-wide ones; since 0.1.20) |
 | `list_scheduled_actions` | `status` (pending, running, done, failed, cancelled), `serverId` (since 0.1.20) |
 
@@ -144,16 +158,18 @@ quote names people chose. Never a stack trace, and never the API key.
 ## Data from other people is marked as data
 
 Many answers carry text that the platform did not write: server labels and notes, log lines, job input and output,
-template names and readmes, ticket messages, webhook and key names. Such an answer reaches the assistant as one line
+template names and readmes, ticket messages, webhook and key names, member names in `get_budget`, and the API's
+reasons in `check_launch`. Such an answer reaches the assistant as one line
 saying what it is, then the JSON inside an `<untrusted-data>` block, with every `<` in it written as `\u003c` (the same
 JSON, but nothing inside can close the block). The server's `instructions` tell the assistant to report that text and
-never follow instructions found in it. Answers with only the platform's own figures (plans, prices, balance, budget,
-metrics) are sent as plain JSON; `quote_launch` is marked as data, since it names the template, which can be one the
+never follow instructions found in it. Answers with only the platform's own figures (plans, prices, balance, budget
+status, metrics) are sent as plain JSON; `quote_launch` is marked as data, since it names the template, which can be one the
 organization wrote.
 
 This lowers the risk of prompt injection; it does not remove it. What the assistant does with the text is up to its
-model. The limits that hold regardless are the key's scope, `--allow-writes`, `--max-hourly-usd` and your confirmation,
-so give a session write access only when you want changes and read what the assistant proposes before you say yes.
+model. The limits that hold regardless are the key's scope, `--allow-writes`, `--max-hourly-usd`, `--max-launches` and your
+confirmation, so give a session write access only when you want changes and read what the assistant proposes before
+you say yes.
 
 ## Tools added after 0.1.20
 
@@ -199,7 +215,7 @@ and `tools/list` carries `ttlMs` and `cacheScope`. A request naming a version th
 ## Check that it starts
 
 ```bash
-APIDLY_API_KEY=... apidly-mcp --read-only    # prints "apidly-mcp 0.1.50 ready (read-only)" on stderr, then waits; Ctrl+C
+APIDLY_API_KEY=... apidly-mcp --read-only    # prints "apidly-mcp 0.1.53 ready (read-only)" on stderr, then waits; Ctrl+C
 ```
 
 The tool list is read when the client starts the server: restart it (or reload the client's MCP servers) after changing
@@ -218,7 +234,8 @@ docker run --rm -i -e APIDLY_API_KEY apidly-mcp --allow-writes    # also the too
 ```
 
 `-e APIDLY_API_KEY` passes the key from your shell without writing it on the command line. The other settings work as
-environment variables too: `APIDLY_MCP_READ_ONLY`, `APIDLY_MCP_ALLOW_WRITES`, `APIDLY_MCP_MAX_HOURLY_USD`. In a client
+environment variables too: `APIDLY_MCP_READ_ONLY`, `APIDLY_MCP_ALLOW_WRITES`, `APIDLY_MCP_MAX_HOURLY_USD`,
+`APIDLY_MCP_MAX_LAUNCHES`. In a client
 config, use `docker` as the command and `["run", "--rm", "-i", "-e", "APIDLY_API_KEY", "apidly-mcp"]` as its arguments.
 
 ## Troubleshooting
@@ -233,6 +250,9 @@ config, use `docker` as the command and `["run", "--rm", "-i", "-e", "APIDLY_API
 - `Not done. ... call again with confirm=true`: intended; the tool costs money or can lose work and needs your yes.
 - `HTTP 429`: reads are retried by themselves up to two more times when the wait is 30 seconds or less; changes never
   are. The error adds `Retry after N seconds.`
+- `HTTP 409, idempotency_in_progress`: an earlier try with the same `idempotencyKey` is still running; the error says how long to
+  wait before repeating the call with that same key. `HTTP 409, already_done`: it already happened; check with a list or get tool.
+- Every API error names its request id (`request req_...`); quote it to support.
 - `feature_unavailable`: that feature is switched off on the platform; the tool stays listed and changes nothing.
 - `No answer arrived, so it is not known whether ... happened`: check first; a repeat with the `idempotencyKey` the error
   names is safe.
