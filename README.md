@@ -27,7 +27,7 @@ SDK is carried inside the package). Install from the [GitHub release](https://gi
 **Any other client:** install the downloaded `apidly-mcp-0.1.50.tgz`.
 
 ```bash
-npm install -g ./apidly-mcp-0.1.61.tgz
+npm install -g ./apidly-mcp-0.1.50.tgz
 APIDLY_API_KEY=... apidly-mcp                       # reads only
 APIDLY_API_KEY=... apidly-mcp --allow-writes --max-hourly-usd 1.50
 ```
